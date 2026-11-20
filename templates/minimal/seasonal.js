@@ -14,13 +14,22 @@
   const style = document.createElement('style');
   style.textContent = '.season-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;transition:opacity .8s;opacity:0}'
     + '.season-back{z-index:-1}.season-front{z-index:40}'
-    + 'html[data-season-visible] .season-layer{opacity:1}';
+    + 'html[data-season-visible] .season-layer{opacity:1}'
+    + '::view-transition-old(root),::view-transition-new(root){animation-duration:.8s}'
+    + 'html[data-season-switch] .season-layer,html[data-season-switch] #screen{transition:none}';
   document.head.append(style);
 
+  // 付け外しは画面全体の前後を重ねてフェードする。カードの質感・書体・文字色は CSS の transition では
+  // なめらかに変わらず、地と飾りだけが遅れて追いつく（正月は途中が白く抜けて見えた）。使えないブラウザでは各部の transition のまま
+  let switching = 0;
   function updateVisible() {
     const visible = !!wanted && !('seasonQuiet' in root.dataset)
       && !['pending', 'running'].includes(root.dataset.assembly) && root.dataset.chime !== 'running';
-    if (visible) root.dataset.seasonVisible = ''; else delete root.dataset.seasonVisible;
+    if (visible === ('seasonVisible' in root.dataset)) return;
+    const toggle = () => { if (visible) root.dataset.seasonVisible = ''; else delete root.dataset.seasonVisible; };
+    if (!motion || document.hidden || !document.startViewTransition) return toggle();
+    switching++; root.dataset.seasonSwitch = '';
+    document.startViewTransition(toggle).finished.catch(() => {}).finally(() => { if (!--switching) delete root.dataset.seasonSwitch; });
   }
   new MutationObserver(updateVisible)
     .observe(root, { attributes: true, attributeFilter: ['data-season-quiet', 'data-assembly', 'data-chime'] });
