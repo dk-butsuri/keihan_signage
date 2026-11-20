@@ -1,4 +1,5 @@
 import asyncio
+import datetime
 import gzip
 import json
 
@@ -6,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import demo
+import seasons
 import main
 from tools.build_demo import ArchiveTracker
 
@@ -62,7 +64,7 @@ def test_catalog_and_unknown_scenarios(recording):
         response = client.get(path)
         assert response.status_code == 200
         assert 'デモを選ぶ' in response.text
-        assert response.text.count('data-demo-id=') == len(demo.SCENARIOS)
+        assert response.text.count('data-demo-id=') == len(demo.SCENARIOS) + len(seasons.catalog())
         assert '架空の想定' in response.text and '実記録' in response.text
     for path in ['/demo/missing', '/demo/missing/data', '/demo/missing/player.js', '/demo/config.yml']:
         assert client.get(path).status_code == 404
@@ -296,10 +298,26 @@ def test_signage_boards_serve_atlas_with_departures():
 def test_catalog_cards_have_thumbnails_and_short_summaries():
     client = TestClient(main.app)
     page = client.get('/demo').text
-    for scenario in demo.SCENARIOS:
+    for scenario in demo._scenarios():
         # 一覧は1行の要約だけ。長い説明は各デモのページに出す
         assert scenario['summary'] in page and len(scenario['summary']) <= 30
         response = client.get(f"/demo/{scenario['id']}/thumb.jpg")
         assert response.status_code == 200 and response.headers['content-type'] == 'image/jpeg'
     assert client.get('/demo/missing/thumb.jpg').status_code == 404
+    client.close()
+
+
+def test_every_season_has_a_demo_on_the_normal_screen():
+    client = TestClient(main.app)
+    page = client.get('/demo').text
+    normal = client.get('/demo/normal/data').json()
+    for item in seasons.catalog():
+        demo_id = 'season-' + item['id']
+        assert f'data-demo-id="{demo_id}"' in page
+        assert '"season": "%s"' % item['id'] in client.get(f'/demo/{demo_id}').text
+        data = client.get(f'/demo/{demo_id}/data').json()
+        # 運行状況は通常運転のまま、日付だけをその季節に合わせる
+        assert data['trains'] == normal['trains'] and data['delays'] == normal['delays']
+        shown = datetime.datetime.fromtimestamp(data['timestamp'], datetime.timezone(datetime.timedelta(hours=9)))
+        assert shown.strftime('%m-%d') == item['to'] and shown.hour == 15
     client.close()

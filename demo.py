@@ -6,7 +6,8 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 
-from demo_scenarios import SCENARIOS, display_patterns, static_scenario
+from demo_scenarios import SCENARIOS, display_patterns, season_scenario, static_scenario
+import seasons
 import weather_demo
 import demo_playground
 
@@ -26,12 +27,28 @@ templates = Jinja2Templates(directory=str(PLAYER_FILE.parent))
 _HEADERS = {"Cache-Control": "no-store"}
 
 
+def _month_day(text):
+    return "/".join(str(int(part)) for part in text.split("-"))
+
+
+def _season_demos():
+    # 装飾のフォルダを足せば一覧にも出る（meta.json の名前と期間を使う）
+    return [{"id": "season-" + item["id"], "mode": "season", "season": item["id"], "title": item["label"],
+             "summary": f"毎年{_month_day(item['from'])}〜{_month_day(item['to'])}に出す飾り",
+             "description": f"{item['label']}の時期（毎年{_month_day(item['from'])}〜{_month_day(item['to'])}）に、通常運転の画面へ足す装飾です。運行状況・時刻は架空です。"}
+            for item in seasons.catalog()]
+
+
+def _scenarios():
+    return [*SCENARIOS, *_season_demos()]
+
+
 def _catalog():
-    return [{**scenario, "available": scenario["mode"] != "replay" or DATA_FILE.is_file()} for scenario in SCENARIOS]
+    return [{**scenario, "available": scenario["mode"] != "replay" or DATA_FILE.is_file()} for scenario in _scenarios()]
 
 
 def _scenario(scenario_id):
-    scenario = next((scenario for scenario in SCENARIOS if scenario["id"] == scenario_id), None)
+    scenario = next((scenario for scenario in _scenarios() if scenario["id"] == scenario_id), None)
     if scenario is None:
         raise HTTPException(404, "デモが見つかりません")
     return scenario
@@ -94,6 +111,8 @@ async def data(scenario_id: str):
         return JSONResponse(jsonable_encoder(demo_playground.bootstrap()), headers=_HEADERS)
     if scenario["mode"] in ("intro", "chime", "weather", "clock"):
         raise HTTPException(404, "このデモに運行データはありません")
+    if scenario["mode"] == "season":
+        return JSONResponse(season_scenario(scenario["season"]), headers=_HEADERS)
     return JSONResponse(static_scenario(scenario_id), headers=_HEADERS)
 
 

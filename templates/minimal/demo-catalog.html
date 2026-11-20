@@ -40,13 +40,14 @@ h2{font-size:21px;font-weight:500;margin:0;line-height:1.3}
   ('signage', 'サイネージの画面', '交通情報の代わりに出す画面', ('clock',)),
   ('motion', '演出', '起動したときと、正時の時報', ('chime', 'intro')),
   ('static', '状況を想定した表示', '架空の運行状況で、交通情報の画面を確かめる', ('static',)),
+  ('season', '季節の装飾', '決まった期間だけ、通常の画面に足す飾り', ('season',)),
   ('tools', '記録としくみ', '実際の記録の再生と、表示を試す道具', ('replay', 'playground', 'weather', 'gallery')),
 ] %}
 {% for key, heading, lead, modes in groups %}
 <section class="catalog-section {{ key }}" aria-labelledby="h-{{ key }}"><div class="section-head"><h2 id="h-{{ key }}">{{ heading }}</h2><p>{{ lead }}</p></div><div class="grid">
 {% for mode in modes %}{% for demo in demos if demo.mode == mode %}
 <a class="card {{ 'recorded' if mode == 'replay' else '' }}" data-demo-id="{{ demo.id }}" data-mode="{{ demo.mode }}" href="/demo/{{ demo.id }}" title="{{ demo.description }}" {% if not demo.available %}aria-disabled="true" tabindex="-1"{% endif %}>
-<span class="thumb"><img src="{{ demo.id }}/thumb.jpg" alt="" loading="lazy" width="640" height="360" onerror="this.remove()"><span class="tag">{{ '時報' if demo.mode == 'chime' else ('発車案内' if demo.board else '時計') if demo.mode == 'clock' else '起動演出' if demo.mode == 'intro' else '操作して試す' if demo.mode in ('weather', 'playground') else '実記録 · 再生' if demo.mode == 'replay' else '表示パターン' if demo.mode == 'gallery' else '架空の想定' }}</span></span>
+<span class="thumb"><img src="{{ demo.id }}/thumb.jpg" alt="" loading="lazy" width="640" height="360" onerror="this.remove()"><span class="tag">{{ '時報' if demo.mode == 'chime' else ('発車案内' if demo.board else '時計') if demo.mode == 'clock' else '起動演出' if demo.mode == 'intro' else '操作して試す' if demo.mode in ('weather', 'playground') else '実記録 · 再生' if demo.mode == 'replay' else '表示パターン' if demo.mode == 'gallery' else '季節の装飾' if demo.mode == 'season' else '架空の想定' }}</span></span>
 <h3>{{ demo.title }}</h3><p>{{ demo.summary if demo.available else '記録を準備中' }}</p>
 </a>
 {% endfor %}{% endfor %}

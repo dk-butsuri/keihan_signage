@@ -1,5 +1,7 @@
 import datetime
 
+import seasons
+
 
 SCENARIOS = (
     {"id": "power-outage", "summary": "停電の日の列車の動きを、時間を動かして再生", "title": "停電時の運行記録", "mode": "replay",
@@ -127,6 +129,14 @@ def _groups(scenario_id):
         _group("その他の私鉄", [_notice(name, "運転見合わせ" if i % 3 != 2 else "列車遅延",
             "強風のため運転を見合わせています。" if i % 3 != 2 else "強風による速度規制のため、列車に遅れが出ています。") for i, name in enumerate(_PRIVATE_LINES)]),
     ]
+
+
+def season_scenario(season_id):
+    """季節の装飾の見本。通常運転の画面を、その季節の終わりの日付で出す"""
+    end = seasons.read_meta(season_id)["to"]
+    month, day = map(int, end.split("-"))
+    year = _REFERENCE.year + ((month, day) < (_REFERENCE.month, _REFERENCE.day))
+    return {**static_scenario("normal"), "timestamp": _REFERENCE.replace(year=year, month=month, day=day).timestamp()}
 
 
 def _train(direction, index, weather, stopped):

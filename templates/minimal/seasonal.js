@@ -79,9 +79,9 @@
     if (quiet) root.dataset.seasonQuiet = ''; else delete root.dataset.seasonQuiet;
   }, 1000);
 
-  // ?season=christmas で期間の外でも確かめられる（?season=off で出さない）。デモのページはこの指定だけを見る
+  // ?season=christmas で期間の外でも確かめられる（?season=off で出さない）。デモのページは今日の日付を見ない
   if (params.has('season')) return apply(params.get('season'));
-  if (typeof config !== 'undefined' && config.demo) return;
+  if (typeof config !== 'undefined' && config.demo) return config.demo.season && apply(config.demo.season);
 
   let answered = false;
   window.addEventListener('message', event => {

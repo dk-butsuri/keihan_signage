@@ -3,7 +3,8 @@
     const base=location.pathname.replace(/\/$/,'');
     const catalogPath=base.slice(0,base.lastIndexOf('/'));
     const controls=$('demo-controls');controls.hidden=false;
-    controls.textContent=scenario.mode==='static'?'デモ · 架空の想定 · '+scenario.title:'デモ · 実際の運行記録';
+    const fixed=scenario.mode==='static'||scenario.mode==='season';
+    controls.textContent=scenario.mode==='season'?'デモ · 季節の装飾 · '+scenario.title:fixed?'デモ · 架空の想定 · '+scenario.title:'デモ · 実際の運行記録';
     const style=document.createElement('style');
     style.textContent=`
         #demo-controls { font-size:17px; line-height:1.4; color:#A1A1A6; white-space:nowrap; }
@@ -34,11 +35,11 @@
     const dock=document.createElement('div');dock.id='demo-dock';dock.setAttribute('role','region');dock.setAttribute('aria-label','デモの選択と操作');
     const toolbar=document.createElement('div');toolbar.className='demo-toolbar';
     const back=document.createElement('a');back.href=catalogPath;back.textContent='← デモ一覧';
-    const badge=document.createElement('span');badge.className='demo-badge';badge.textContent=scenario.mode==='static'?'架空の想定 · 表示のみ':'実際の記録';
+    const badge=document.createElement('span');badge.className='demo-badge';badge.textContent=fixed?'架空の想定 · 表示のみ':'実際の記録';
     const choiceLabel=document.createElement('label');choiceLabel.className='demo-choice';
     const choice=document.createElement('select');choice.id='demo-choice';choice.setAttribute('aria-label','デモ選択');
-    for(const mode of ['replay','static','gallery']) {
-        const group=document.createElement('optgroup');group.label={replay:'実際の記録',static:'架空の想定',gallery:'表示の見本'}[mode];
+    for(const mode of ['replay','static','season','gallery']) {
+        const group=document.createElement('optgroup');group.label={replay:'実際の記録',static:'架空の想定',season:'季節の装飾',gallery:'表示の見本'}[mode];
         for(const item of scenario.catalog.filter(item=>item.mode===mode||(mode==='gallery'&&['intro','chime','weather','playground'].includes(item.mode)))) {
             const option=document.createElement('option');option.value=item.id;option.textContent=item.title;option.disabled=!item.available;group.append(option);
         }
@@ -56,7 +57,7 @@
         if(!response.ok)throw new Error('HTTP '+response.status);
         const replay=await response.json();
         if(replay.version!==1)throw new Error('デモを読み込めません');
-        if(scenario.mode==='static') {
+        if(fixed) {
             if(replay.mode!=='static'||!replay.trains||!replay.line||!Number.isFinite(replay.timestamp))throw new Error('想定データを読み込めません');
             demoTimestamp=replay.timestamp*1000;apply(replay);return;
         }
