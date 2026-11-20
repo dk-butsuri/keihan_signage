@@ -1,8 +1,14 @@
-.ny-flakes { position:absolute; inset:0; width:100%; height:100%; }
-.ny-rope { position:absolute; left:0; top:0; }
-.ny-rope svg { position:absolute; left:0; top:0; overflow:visible; }
-.ny-shide { position:absolute; width:18px; height:28px; margin-left:-9px; transform-origin:50% 0; }
-.ny-tassel { position:absolute; width:14px; height:22px; margin-left:-7px; transform-origin:50% 0; }
-.ny-rope.is-moving .ny-shide, .ny-rope.is-moving .ny-tassel { animation:ny-sway 5s ease-in-out infinite; }
-@keyframes ny-sway { 0%,100% { transform:rotate(-4deg); } 50% { transform:rotate(4deg); } }
-.ny-crane { position:absolute; left:0; top:0; visibility:hidden; will-change:transform; }
+/* 初日の出: 見出しの下線を地平線にして、その上に日が半分ほど昇る */
+.ny-sky { position:absolute; overflow:hidden; pointer-events:none; }
+.ny-haze { position:absolute; left:0; right:0; bottom:-100%; height:200%;
+  background:radial-gradient(closest-side at 50% 100%, rgba(232, 120, 60, .22), rgba(232, 120, 60, .07) 50%, transparent); }
+.ny-sun { position:absolute; left:50%; width:120px; height:120px; margin-left:-60px; border-radius:50%;
+  background:radial-gradient(circle at 50% 45%, #FBD58C 0%, #F29A4A 38%, #DE5A33 72%, #C23A2A 100%);
+  box-shadow:0 0 28px 4px rgba(240, 120, 60, .4); }
+.ny-horizon { position:absolute; height:1px; box-shadow:0 0 6px rgba(242, 206, 116, .5); pointer-events:none;
+  background:linear-gradient(90deg, transparent, rgba(227, 188, 85, .25) 20%, #F2CE74 50%, rgba(227, 188, 85, .25) 80%, transparent); }
+/* カード: 漆の黒に、重箱の内のような朱の細い縁 */
+html[data-season="shogatsu"][data-season-visible] {
+  --card-bg: #15100F;
+  --card-edge: inset 0 0 0 1px rgba(196, 58, 40, .30);
+}
