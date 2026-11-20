@@ -28,11 +28,17 @@ const PLAIN='rgb(21, 21, 23)';
     const html=(page,name)=>page.evaluate(name=>document.documentElement.hasAttribute(name),name);
     const layers=page=>page.locator('.season-layer').evaluateAll(nodes=>nodes.map(node=>({opacity:getComputedStyle(node).opacity,children:node.childElementCount})));
     const cards=page=>page.locator('#normal-down-list > div:not(.empty),#normal-bus-list > div:not(.empty),#normal-delay-list > div').evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).backgroundColor));
+    const screenStyle=page=>page.locator('#screen').evaluate(node=>{const style=getComputedStyle(node);return style.backgroundColor+' / '+style.color+' / '+style.fontFamily;});
     const settle=page=>page.waitForTimeout(1200);
 
     for(const id of ids) {
         // 見せてよいとき: 印が付き、2枚の層が出て、どちらかに何か描かれている
         const {page,errors}=await view(id);
+        await page.evaluate(()=>document.documentElement.setAttribute('data-chime','running'));
+        await page.waitForFunction(()=>document.documentElement.dataset.season,null,{timeout:20000});
+        const plain=await screenStyle(page);
+        assert.ok(plain.startsWith('rgb(11, 11, 12) / rgb(241, 241, 238)'),`${id}: 見せる前から画面が変わっている: ${plain}`);
+        await page.evaluate(()=>document.documentElement.removeAttribute('data-chime'));
         await page.waitForFunction(()=>document.documentElement.hasAttribute('data-season-visible'),null,{timeout:20000});
         await settle(page);
         assert.equal(await page.evaluate(()=>document.documentElement.dataset.season),id);
@@ -49,6 +55,7 @@ const PLAIN='rgb(21, 21, 23)';
             assert.equal(await html(page,'data-season-visible'),false,`${id}: ${name} で印が残る`);
             assert.ok((await layers(page)).every(layer=>layer.opacity==='0'),`${id}: ${name} で層が残る`);
             assert.ok((await cards(page)).every(color=>color===PLAIN),`${id}: ${name} でカードの色が残る`);
+            assert.equal(await screenStyle(page),plain,`${id}: ${name} で画面の地・文字色・書体が戻らない`);
             await page.evaluate(name=>document.documentElement.removeAttribute(name),name);
             await settle(page);
             assert.equal(await html(page,'data-season-visible'),true,`${id}: ${name} のあとに戻らない`);
@@ -62,6 +69,7 @@ const PLAIN='rgb(21, 21, 23)';
         assert.equal(await html(page,'data-season'),false);
         assert.equal(await html(page,'data-season-visible'),false);
         assert.ok((await cards(page)).every(color=>color===PLAIN),`${id}: 外してもカードの色が残る`);
+        assert.equal(await screenStyle(page),plain,`${id}: 外しても画面の地・文字色・書体が残る`);
         assert.deepEqual(errors,[],`${id}: ${errors.join(' / ')}`);
         await page.close();
 

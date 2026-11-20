@@ -30,7 +30,7 @@ if(openingAllowed) {
 .departure-clock { display:contents; }
 .departure-prediction { display:contents; }
 .departure-time { grid-column:1; grid-row:1; font-size:44px; font-weight:400; line-height:44px; white-space:nowrap; }
-.departure-time-label { grid-column:1; grid-row:1; align-self:start; font-size:12px; font-weight:400; line-height:14px; color:#A1A1A6; }
+.departure-time-label { grid-column:1; grid-row:1; align-self:start; font-size:12px; font-weight:400; line-height:14px; color:var(--muted, #A1A1A6); }
 .departure-scheduled .departure-content { grid-template-rows:16px 54px 24px; row-gap:0; }
 .departure-scheduled .departure-time { grid-row:2; align-self:start; }
 .departure-scheduled .departure-secondary { grid-row:3; }
@@ -42,17 +42,17 @@ if(openingAllowed) {
 .next-content { flex:1; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) 112px; align-content:center; align-items:center; column-gap:12px; row-gap:6px; padding:0 22px; }
 .next-content [data-field="destination"], .next-content [data-field="position"] { min-width:0; text-align:center; }
 .next-content [data-field="destination"] { font-size:30px; line-height:32px; font-weight:500; }
-.next-content [data-field="position"] { font-size:19px; line-height:22px; color:#D9D9D6; overflow-wrap:anywhere; }
+.next-content [data-field="position"] { font-size:19px; line-height:22px; color:var(--soft, #D9D9D6); overflow-wrap:anywhere; }
 .next-content [data-field="delay"], .next-content [data-field="stopped"] { text-align:center; white-space:nowrap; line-height:22px; }
 .next-content :where([data-field="stopped"]) { font-size:16px; font-weight:700; color:#FF5B2E; }
 .departure-status { grid-column:3; grid-row:1 / 3; align-self:center; min-width:0; display:flex; flex-direction:column; align-items:flex-end; gap:10px; }
 .departure-status:has(.train-delay-metric, .train-stop-badge) { align-items:center; }
 .departure-remaining { min-width:0; display:flex; justify-content:flex-end; }
-.departure-secondary { grid-column:1 / 3; grid-row:2; min-height:24px; max-height:24px; font-size:17px; line-height:22px; color:#A1A1A6; display:flex; align-items:center; gap:4px; white-space:nowrap; overflow:hidden; align-self:start; }
+.departure-secondary { grid-column:1 / 3; grid-row:2; min-height:24px; max-height:24px; font-size:17px; line-height:22px; color:var(--muted, #A1A1A6); display:flex; align-items:center; gap:4px; white-space:nowrap; overflow:hidden; align-self:start; }
 .departure-secondary.train-location { gap:8px; font-size:16px; }
 .train-location svg { width:18px; height:18px; flex-shrink:0; }
 .train-location .location-station { white-space:nowrap; }
-.train-location .location-state { flex-shrink:0; padding:0 5px; border:1px solid #4A4A50; border-radius:3px; font-size:13px; line-height:18px; color:#D9D9D6; }
+.train-location .location-state { flex-shrink:0; padding:0 5px; border:1px solid #4A4A50; border-radius:3px; font-size:13px; line-height:18px; color:var(--soft, #D9D9D6); }
 .train-location .location-link { width:28px; height:14px; flex-shrink:0; }
 .train-delay-metric { display:flex; justify-content:center; align-items:baseline; gap:2px; line-height:30px; color:#FFB020; white-space:nowrap; }
 .train-delay-label, .train-delay-unit { font-size:16px; font-weight:400; line-height:22px; }
@@ -69,9 +69,9 @@ if(openingAllowed) {
 .next-content .train-stop-badge { justify-self:center; }
 .departure-compact .train-stop-badge.is-lower-bound { padding:1px 4px; font-size:12px; }
 .sub-station-details { display:flex; align-items:center; gap:6px; min-height:24px; white-space:nowrap; }
-.station-badge { width:22px; height:22px; flex-shrink:0; box-sizing:border-box; border:1px solid #A1A1A6; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:13px; font-weight:500; line-height:1; transform:translateY(1px); }
+.station-badge { width:22px; height:22px; flex-shrink:0; box-sizing:border-box; border:1px solid var(--muted, #A1A1A6); border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:13px; font-weight:500; line-height:1; transform:translateY(1px); }
 .station-badge > span { display:block; transform:translateY(-1px); }
-.sub-station-time { color:#F1F1EE; font-weight:500; }
+.sub-station-time { color:var(--fg, #F1F1EE); font-weight:500; }
 .departure-delay { font-size:16px; font-weight:700; line-height:22px; color:#FFB020; white-space:nowrap; text-align:right; }
 .departure-single-line .departure-content { grid-template-rows:44px; row-gap:0; }
 .departure-single-line .departure-destination, .departure-single-line .departure-status { grid-row:1; }
@@ -85,7 +85,7 @@ if(openingAllowed) {
 .departure-scheduled.departure-compact .departure-destination, .departure-scheduled.departure-compact .departure-status { grid-row:1; }
 .departure-compact .departure-status { gap:2px; }
 .departure-compact .departure-delay { font-size:14px; line-height:16px; }
-.departure-original { grid-column:1; grid-row:1; display:flex; align-items:baseline; gap:5px; font-size:13px; line-height:16px; color:#A1A1A6; white-space:nowrap; }
+.departure-original { grid-column:1; grid-row:1; display:flex; align-items:baseline; gap:5px; font-size:13px; line-height:16px; color:var(--muted, #A1A1A6); white-space:nowrap; }
 .departure-original.is-delayed [data-field="scheduled-time"] { text-decoration:line-through; text-decoration-thickness:1px; text-decoration-color:#FFB020; }
 .departure-original-delay { font-size:12px; line-height:16px; color:#FFB020; }
 .departure-original.is-lower-bound { gap:3px; font-size:11px; }
@@ -100,20 +100,20 @@ if(openingAllowed) {
 .departure-revised.departure-compact .departure-time.is-pending { font-size:27px; }
 .departure-revised.departure-compact .departure-destination, .departure-revised.departure-compact .departure-status { grid-row:1; }
 .bus-card { box-sizing:border-box; height:116px; min-height:100px; display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:44px 30px; column-gap:8px; row-gap:12px; align-content:center; padding:6px 18px 6px 20px; background:var(--card-bg, #151517); box-shadow:var(--card-edge, none); border-radius:4px; }
-.bus-depart { font-size:44px; line-height:44px; font-weight:400; color:#F1F1EE; white-space:nowrap; }
-.bus-unit { margin-left:4px; font-size:16px; color:#A1A1A6; }
+.bus-depart { font-size:44px; line-height:44px; font-weight:400; color:var(--fg, #F1F1EE); white-space:nowrap; }
+.bus-unit { margin-left:4px; font-size:16px; color:var(--muted, #A1A1A6); }
 .bus-status { justify-self:end; display:flex; align-items:baseline; gap:2px; line-height:1; white-space:nowrap; }
 .bus-status .bus-unit { margin-left:0; }
 .bus-status-number { font-size:36px; }
 .bus-status-word { font-size:22px; font-weight:700; }
-.bus-status-plain { font-size:18px; color:#A1A1A6; }
+.bus-status-plain { font-size:18px; color:var(--muted, #A1A1A6); }
 .bus-route { grid-column:1 / -1; min-width:0; display:flex; align-items:baseline; gap:10px; }
-.bus-arrow { flex:none; align-self:center; transform:translateY(2px); color:#A1A1A6; }
-.bus-destination { min-width:0; font-size:26px; line-height:30px; font-weight:700; color:#F1F1EE; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.bus-arrive { flex:none; font-size:22px; line-height:30px; color:#D9D9D6; white-space:nowrap; }
-.bus-terminal-label { margin-right:4px; font-size:12px; color:#A1A1A6; }
-.bus-timing { grid-column:1 / -1; display:flex; align-items:center; gap:10px; min-width:0; font-size:14px; line-height:16px; color:#A1A1A6; white-space:nowrap; }
-.bus-delay { color:#A1A1A6; overflow:hidden; text-overflow:ellipsis; }
+.bus-arrow { flex:none; align-self:center; transform:translateY(2px); color:var(--muted, #A1A1A6); }
+.bus-destination { min-width:0; font-size:26px; line-height:30px; font-weight:700; color:var(--fg, #F1F1EE); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bus-arrive { flex:none; font-size:22px; line-height:30px; color:var(--soft, #D9D9D6); white-space:nowrap; }
+.bus-terminal-label { margin-right:4px; font-size:12px; color:var(--muted, #A1A1A6); }
+.bus-timing { grid-column:1 / -1; display:flex; align-items:center; gap:10px; min-width:0; font-size:14px; line-height:16px; color:var(--muted, #A1A1A6); white-space:nowrap; }
+.bus-delay { color:var(--muted, #A1A1A6); overflow:hidden; text-overflow:ellipsis; }
 .bus-card.is-delayed .bus-delay { color:#FF5B2E; }
 .bus-card.has-timing-details { grid-template-rows:16px 36px 26px; row-gap:4px; }
 .bus-card.has-timing-details .bus-depart { font-size:36px; line-height:36px; }
@@ -130,41 +130,41 @@ if(openingAllowed) {
 .compact-map .line-stopped { margin-top:2px; line-height:16px; }
 .operation-group { margin-top:8px; padding:20px; background:var(--card-bg, #151517); box-shadow:var(--card-edge, none); border-radius:4px; }
 .operation-group-head { display:flex; align-items:center; gap:12px; min-height:32px; line-height:1.4; font-size:21px; white-space:nowrap; }
-.operation-mark { width:24px; flex-shrink:0; text-align:center; font-size:25px; line-height:1; color:#7C7C82; transform:translateY(-2px); }
+.operation-mark { width:24px; flex-shrink:0; text-align:center; font-size:25px; line-height:1; color:var(--dim, #7C7C82); transform:translateY(-2px); }
 .operation-group.is-normal .operation-mark { color:#30D158; font-weight:700; -webkit-text-stroke:.35px currentColor; }
 .operation-group-name { font-weight:500; }
-.operation-group-status { margin-left:auto; font-size:16px; color:#7C7C82; }
+.operation-group-status { margin-left:auto; font-size:16px; color:var(--dim, #7C7C82); }
 .operation-group.is-warning .operation-mark, .operation-group.is-warning .operation-group-status { color:#FF5B2E; font-weight:700; }
 .operation-lines { margin-top:14px; position:relative; }
 .operation-lines-page { display:flex; flex-direction:column; gap:12px; }
 .operation-line { display:flex; justify-content:space-between; gap:12px; font-size:18px; line-height:1.5; }
-.operation-line-name { color:#D9D9D6; font-family:'Noto Sans JP',sans-serif; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.operation-line-status { color:#A1A1A6; font-size:15px; flex-shrink:0; }
-.operation-page-number { color:#7C7C82; font-size:14px; text-align:right; padding-top:10px; }
+.operation-line-name { color:var(--soft, #D9D9D6); font-family:'Noto Sans JP',sans-serif; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.operation-line-status { color:var(--muted, #A1A1A6); font-size:15px; flex-shrink:0; }
+.operation-page-number { color:var(--dim, #7C7C82); font-size:14px; text-align:right; padding-top:10px; }
 #suspended-delay-list { display:flex; flex-direction:column; }
 #suspended-delay-list .operation-group { flex:0 1 52px; min-height:34px; margin-top:6px; box-sizing:border-box; display:flex; flex-direction:column; justify-content:center; padding:0 16px; }
 #suspended-delay-list .operation-group-head { font-size:20px; gap:10px; }
 #suspended-delay-list .operation-group-status { display:none; }
 .operation-compact-lines { position:relative; min-height:24px; margin-left:auto; min-width:0; flex:1; text-align:right; font-size:15px; }
-span.operation-compact-lines { color:#7C7C82; }
+span.operation-compact-lines { color:var(--dim, #7C7C82); }
 .operation-compact-lines .operation-line { min-width:0; font-size:15px; line-height:24px; }
 .operation-compact-lines .operation-line-name { display:block; }
 .operation-compact-lines .operation-page-number { flex-shrink:0; padding:0; font-size:12px; }
 .operation-compact-lines > div { display:flex; flex-direction:row; justify-content:flex-end; align-items:center; gap:8px; }
 .operation-slides { flex-shrink:0; height:112px; margin-top:24px; display:grid; grid-template-columns:144px minmax(0,1fr); position:relative; background:#151517; border-radius:4px; overflow:hidden; }
-.operation-label { display:flex; flex-direction:column; gap:10px; align-items:center; justify-content:center; color:#A1A1A6; font-size:16px; border-right:1px solid #26262A; }
+.operation-label { display:flex; flex-direction:column; gap:10px; align-items:center; justify-content:center; color:var(--muted, #A1A1A6); font-size:16px; border-right:1px solid var(--rule, #26262A); }
 .operation-pagination { display:flex; flex-wrap:wrap; max-width:112px; align-items:center; justify-content:center; gap:8px; }
 .operation-dot { display:block; width:8px; height:8px; border-radius:50%; background:#4A4A50; }
-.operation-dot.is-current { background:#F1F1EE; }
+.operation-dot.is-current { background:var(--fg, #F1F1EE); }
 .operation-viewport { position:relative; min-width:0; height:108px; overflow:hidden; }
 .operation-page { position:absolute; inset:0; box-sizing:border-box; display:flex; flex-direction:column; justify-content:center; gap:12px; padding:18px 0; }
 .operation-item { box-sizing:border-box; height:30px; flex-shrink:0; line-height:1.5; display:grid; grid-template-columns:232px 136px minmax(0,1fr) 88px; align-items:center; gap:24px; padding:0 28px; white-space:nowrap; }
-.operation-name { color:#F1F1EE; font-size:20px; line-height:1.5; font-weight:500; overflow:hidden; text-overflow:ellipsis; }
+.operation-name { color:var(--fg, #F1F1EE); font-size:20px; line-height:1.5; font-weight:500; overflow:hidden; text-overflow:ellipsis; }
 .operation-status { color:#FF5B2E; font-size:18px; line-height:1.5; font-weight:500; }
-.operation-detail { min-width:0; color:#D9D9D6; font-family:'Noto Sans JP',sans-serif; font-size:19px; line-height:1.5; overflow:hidden; text-overflow:ellipsis; }
-.operation-age { color:#7C7C82; font-size:16px; line-height:1.5; text-align:right; }
-.operation-track { position:absolute; left:144px; right:0; bottom:0; height:3px; background:#26262A; overflow:hidden; }
-.operation-progress { height:100%; background:#F1F1EE; transform:scaleX(0); transform-origin:left; }
+.operation-detail { min-width:0; color:var(--soft, #D9D9D6); font-family:'Noto Sans JP',sans-serif; font-size:19px; line-height:1.5; overflow:hidden; text-overflow:ellipsis; }
+.operation-age { color:var(--dim, #7C7C82); font-size:16px; line-height:1.5; text-align:right; }
+.operation-track { position:absolute; left:144px; right:0; bottom:0; height:3px; background:var(--rule, #26262A); overflow:hidden; }
+.operation-progress { height:100%; background:var(--fg, #F1F1EE); transform:scaleX(0); transform-origin:left; }
 #screen.has-operations { padding:24px 56px !important; }
 #screen.has-operations > header { height:80px !important; padding-bottom:20px !important; }
 #screen.has-operations #normal { padding-top:24px !important; }
@@ -210,14 +210,14 @@ span.operation-compact-lines { color:#7C7C82; }
 
 {% include 'weather-chips.css' %}
 </style></head><body>
-<div id="screen" style="width: 1920px; height: 1080px; box-sizing: border-box; padding: 44px 56px; display: flex; flex-direction: column; background: #0B0B0C; color: #F1F1EE; font-family: 'Zen Kaku Gothic New', sans-serif; font-variant-numeric: tabular-nums; overflow: hidden"><header style="flex-shrink: 0; height: 104px; display: flex; align-items: flex-end; justify-content: space-between; padding-bottom: 24px; border-bottom: 1px solid #26262A">
+<div id="screen" style="width: 1920px; height: 1080px; box-sizing: border-box; padding: 44px 56px; display: flex; flex-direction: column; background: var(--screen-bg, #0B0B0C); color: var(--fg, #F1F1EE); font-family: var(--screen-font, 'Zen Kaku Gothic New', sans-serif); font-variant-numeric: tabular-nums; overflow: hidden"><header style="flex-shrink: 0; height: 104px; display: flex; align-items: flex-end; justify-content: space-between; padding-bottom: 24px; border-bottom: 1px solid var(--rule, #26262A)">
 <div style="display:flex;flex-direction:column;gap:12px;min-width:0"><div style="font-size: 34px; font-weight: 500; letter-spacing: 0.04em" id="station-name"></div><div id="demo-controls" hidden></div></div>
 <div class="wx" id="weather" hidden><div class="wx-label"><b data-weather="title">気象警報</b><span data-weather="time"></span><span>出典 気象庁（物理部が加工）</span></div><div class="wx-items" data-weather="items"></div></div>
-<div style="display: flex; align-items: flex-end; gap: 28px"><div style="display: flex; align-items: center; gap: 14px; height: 44px; box-sizing: border-box; padding: 0 18px; margin-bottom: 4px; background: #151517; border: 1px solid #3A3A40; border-radius: 4px; font-size: 19px; line-height: 1; white-space: nowrap" id="reconnect-badge" hidden=""><span style="display: inline-block; flex-shrink: 0; width: 20px; height: 20px; box-sizing: border-box; border: 3px solid #26262A; border-top-color: #F1F1EE; border-radius: 50%; animation: spin 1s linear infinite"></span><span style="font-weight: 500">再接続中</span><span style="color: #A1A1A6" id="retry-count">2回目</span><span style="width: 1px; height: 18px; background: #3A3A40"></span><span style="color: #A1A1A6"><span style="color: #F1F1EE" id="last-trains">12:06:17</span> 時点の情報を表示中</span></div>
-<div style="font-size: 20px; font-weight: 400; color: #A1A1A6; letter-spacing: 0.08em; padding-bottom: 10px" id="clock-date">11.06 金</div>
+<div style="display: flex; align-items: flex-end; gap: 28px"><div style="display: flex; align-items: center; gap: 14px; height: 44px; box-sizing: border-box; padding: 0 18px; margin-bottom: 4px; background: #151517; border: 1px solid #3A3A40; border-radius: 4px; font-size: 19px; line-height: 1; white-space: nowrap" id="reconnect-badge" hidden=""><span style="display: inline-block; flex-shrink: 0; width: 20px; height: 20px; box-sizing: border-box; border: 3px solid var(--rule, #26262A); border-top-color: var(--fg, #F1F1EE); border-radius: 50%; animation: spin 1s linear infinite"></span><span style="font-weight: 500">再接続中</span><span style="color: var(--muted, #A1A1A6)" id="retry-count">2回目</span><span style="width: 1px; height: 18px; background: #3A3A40"></span><span style="color: var(--muted, #A1A1A6)"><span style="color: var(--fg, #F1F1EE)" id="last-trains">12:06:17</span> 時点の情報を表示中</span></div>
+<div style="font-size: 20px; font-weight: 400; color: var(--muted, #A1A1A6); letter-spacing: 0.08em; padding-bottom: 10px" id="clock-date">11.06 金</div>
 <div style="display: flex; align-items: baseline; gap: 4px; line-height: 0.9">
 <span style="font-size: 92px; font-weight: 300; letter-spacing: -0.02em" id="clock-time">12:07</span>
-<span style="font-size: 36px; font-weight: 300; color: #7C7C82" id="clock-seconds">:02</span>
+<span style="font-size: 36px; font-weight: 300; color: var(--dim, #7C7C82)" id="clock-seconds">:02</span>
 </div>
 </div>
 </header>
@@ -228,7 +228,7 @@ span.operation-compact-lines { color:#7C7C82; }
 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column" id="normal-down">
 <div style="height: 44px; display: flex; align-items: baseline; gap: 12px; border-bottom: 1px solid rgb(38, 38, 42); flex-shrink: 0;">
 <span style="font-size: 24px; font-weight: 500">大阪方面</span>
-<span style="font-size: 15px; color: #7C7C82">淀屋橋・中之島</span>
+<span style="font-size: 15px; color: var(--dim, #7C7C82)">淀屋橋・中之島</span>
 </div>
 
 
@@ -241,7 +241,7 @@ span.operation-compact-lines { color:#7C7C82; }
 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column" id="normal-up">
 <div style="height: 44px; display: flex; align-items: baseline; gap: 12px; border-bottom: 1px solid rgb(38, 38, 42); flex-shrink: 0;">
 <span style="font-size: 24px; font-weight: 500">京都方面</span>
-<span style="font-size: 15px; color: #7C7C82">出町柳・三条</span>
+<span style="font-size: 15px; color: var(--dim, #7C7C82)">出町柳・三条</span>
 </div>
 
 
@@ -253,9 +253,9 @@ span.operation-compact-lines { color:#7C7C82; }
 </section>
 
 <section style="width: 316px; flex-shrink: 0; display: flex; flex-direction: column" id="normal-buses">
-<div style="height: 44px; display: flex; align-items: baseline; gap: 12px; border-bottom: 1px solid #26262A">
+<div style="height: 44px; display: flex; align-items: baseline; gap: 12px; border-bottom: 1px solid var(--rule, #26262A)">
 <span style="font-size: 24px; font-weight: 500">京阪バス</span>
-<span style="font-size: 15px; color: #7C7C82" data-field="bus-stop">同志社香里</span>
+<span style="font-size: 15px; color: var(--dim, #7C7C82)" data-field="bus-stop">同志社香里</span>
 </div>
 
 
@@ -266,7 +266,7 @@ span.operation-compact-lines { color:#7C7C82; }
 <div id="normal-bus-list" style="display: contents;"></div></section>
 
 <section style="width: 316px; flex-shrink: 0; display: flex; flex-direction: column" id="normal-delays">
-<div style="height: 44px; display: flex; align-items: baseline; gap: 12px; border-bottom: 1px solid #26262A">
+<div style="height: 44px; display: flex; align-items: baseline; gap: 12px; border-bottom: 1px solid var(--rule, #26262A)">
 <span style="font-size: 24px; font-weight: 500">運行情報</span>
 </div>
 
@@ -278,30 +278,30 @@ span.operation-compact-lines { color:#7C7C82; }
 
 <div style="display: flex; align-items: baseline; justify-content: space-between">
 <div style="font-size: 40px; font-weight: 500; line-height: 1">京阪本線で <span style="color: #FF5B2E">ダイヤが乱れています</span></div>
-<div style="font-size: 17px; color: #7C7C82; line-height: 1" id="line-summary">12:06:40 時点の位置　・　走っている 32本のうち 9本が止まっています</div>
+<div style="font-size: 17px; color: var(--dim, #7C7C82); line-height: 1" id="line-summary">12:06:40 時点の位置　・　走っている 32本のうち 9本が止まっています</div>
 </div>
 
 <div style="margin-top: 22px" id="line-map"></div>
 
 <div style="flex: 1; min-height: 0; display: flex; gap: 36px; margin-top: 18px; padding-top: 0" id="suspended-columns">
 <section style="flex: 1; min-width: 0; display: flex; flex-direction: column" id="suspended-down">
-<div style="height: 44px; display: flex; align-items: baseline; gap: 12px; border-bottom: 1px solid #26262A"><span style="font-size: 24px; font-weight: 500">大阪方面</span><span style="font-size: 15px; color: #7C7C82">淀屋橋・中之島</span></div>
-<div style="padding-top: 20px"><div style="font-size: 40px; font-weight: 500; color: #F1F1EE; line-height: 1" data-field="state">遅れて動いています</div>
+<div style="height: 44px; display: flex; align-items: baseline; gap: 12px; border-bottom: 1px solid var(--rule, #26262A)"><span style="font-size: 24px; font-weight: 500">大阪方面</span><span style="font-size: 15px; color: var(--dim, #7C7C82)">淀屋橋・中之島</span></div>
+<div style="padding-top: 20px"><div style="font-size: 40px; font-weight: 500; color: var(--fg, #F1F1EE); line-height: 1" data-field="state">遅れて動いています</div>
 </div>
 
 
 <div class="next-list" style="margin-top: auto;"><div style="margin-top: 0px; font-size: 17px; color: rgb(161, 161, 166); line-height: 1; padding-bottom: 2px;" data-field="next-label"></div></div></section>
 <section style="flex: 1; min-width: 0; display: flex; flex-direction: column" id="suspended-up">
-<div style="height: 44px; display: flex; align-items: baseline; gap: 12px; border-bottom: 1px solid #26262A"><span style="font-size: 24px; font-weight: 500">京都方面</span><span style="font-size: 15px; color: #7C7C82">出町柳・三条</span></div>
+<div style="height: 44px; display: flex; align-items: baseline; gap: 12px; border-bottom: 1px solid var(--rule, #26262A)"><span style="font-size: 24px; font-weight: 500">京都方面</span><span style="font-size: 15px; color: var(--dim, #7C7C82)">出町柳・三条</span></div>
 <div style="padding-top: 20px"><div style="font-size: 40px; font-weight: 500; color: #FF5B2E; line-height: 1" data-field="state">止まっています</div>
 </div>
 
 
 <div class="next-list" style="margin-top: auto;"><div style="margin-top: 0px; font-size: 17px; color: rgb(161, 161, 166); line-height: 1; padding-bottom: 2px;" data-field="next-label"></div></div></section>
 <section style="width: 340px; flex-shrink: 0; display: flex; flex-direction: column" id="suspended-buses">
-<div style="height: 44px; display: flex; align-items: baseline; gap: 12px; border-bottom: 1px solid #26262A">
+<div style="height: 44px; display: flex; align-items: baseline; gap: 12px; border-bottom: 1px solid var(--rule, #26262A)">
 <span style="font-size: 24px; font-weight: 500">京阪バス</span>
-<span style="font-size: 15px; color: #7C7C82" data-field="bus-stop">同志社香里</span>
+<span style="font-size: 15px; color: var(--dim, #7C7C82)" data-field="bus-stop">同志社香里</span>
 </div>
 
 
@@ -310,7 +310,7 @@ span.operation-compact-lines { color:#7C7C82; }
 <div id="suspended-bus-list" style="display: contents;"></div></section>
 
 <section style="width: 340px; flex-shrink: 0; display: flex; flex-direction: column" id="suspended-delays">
-<div style="height: 44px; display: flex; align-items: baseline; gap: 12px; border-bottom: 1px solid #26262A">
+<div style="height: 44px; display: flex; align-items: baseline; gap: 12px; border-bottom: 1px solid var(--rule, #26262A)">
 <span style="font-size: 24px; font-weight: 500">運行情報</span>
 </div>
 
@@ -510,7 +510,7 @@ function renderTrains(direction, trains, error) {
         else if (train.minutes_remaining <= 0) text = 'まもなく';
         else text = null;
         remaining.innerHTML = text !== null ? `<div style="font-size:22px;font-weight:700;line-height:1">${text}</div>`
-            : `<div style="display:flex;align-items:baseline;gap:2px;line-height:1;white-space:nowrap"><span style="font-size:16px;color:#A1A1A6">あと</span><span style="font-size:${train.minutes_remaining>=100?30:36}px">${esc(train.minutes_remaining)}</span><span style="font-size:16px;color:#A1A1A6">分</span></div>`;
+            : `<div style="display:flex;align-items:baseline;gap:2px;line-height:1;white-space:nowrap"><span style="font-size:16px;color:var(--muted, #A1A1A6)">あと</span><span style="font-size:${train.minutes_remaining>=100?30:36}px">${esc(train.minutes_remaining)}</span><span style="font-size:16px;color:var(--muted, #A1A1A6)">分</span></div>`;
         const delay = field(row,'delay');
         remaining.hidden=revised && !estimate;
         if(revised) {

@@ -12,7 +12,11 @@ const os=require('os');
     page.on('request',r=>{if(/\/(api|transit\/api)\//.test(new URL(r.url()).pathname))live.push(r.url());});
     await page.clock.install();
     await page.goto(root+'/');
-    assert.equal(await page.locator('[data-demo-id]').count(),16);
+    // 季節の装飾は meta.json のあるフォルダの数だけ並ぶ
+    const seasonsDir=path.join(__dirname,'../templates/seasons');
+    const seasons=fs.readdirSync(seasonsDir).filter(id=>fs.existsSync(path.join(seasonsDir,id,'meta.json'))).length;
+    assert.equal(await page.locator('[data-demo-id]').count(),16+seasons);
+    assert.equal(await page.locator('[data-mode="season"]').count(),seasons);
     assert.equal(await page.locator('a.card.recorded').count(),1);
     await page.evaluate(()=>document.fonts.ready);
     assert.equal(await page.locator('[data-demo-id="bus-delay"]').count(),1);

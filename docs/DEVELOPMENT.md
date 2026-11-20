@@ -415,7 +415,7 @@ display.html（クライアント）─── iframe の src を切替
 - 結果は `/api/mode` とその配信の `season` に入ります。端末（`display.html`）は中の画面に `postMessage` で知らせるので、読み込み直さずに切り替わります。端末の外で開いた画面（管理画面の縮小表示など）は、自分で `/api/mode` を聞きに行きます。
 - 画面の側は `templates/minimal/seasonal.js` が受け取り、そのフォルダの `theme.css` と `theme.js` を読み込みます（transit の `seasons.py` が `/assets/seasons/...` で配ります。配るのは `.js .css .svg .png .webp` だけで、`meta.json` は配りません）。
 - 装飾は `#screen` の中の2枚の層（文字の後ろ・文字の前）に描きます。`seasonal.js` は、装飾を見せてよいときだけ `html` に `data-season-visible` を付けます。見合わせ時の画面、警報（レベル3以上）、起動の組み上げ、時報のあいだは外れ、層は消えます。
-- カードの見た目は、交通情報の画面が CSS 変数で受け取ります（列車・バスのカードと運行情報の枠。`--card-bg` が地の色、`--card-edge` が `box-shadow`）。装飾の `theme.css` では `html[data-season="<名前>"][data-season-visible] { --card-bg: ...; }` のように変数だけを差し替えます。こうすると見合わせ時などに自動で元に戻ります。隠す条件を装飾の CSS に書き写したり、`!important` でカードの指定を上書きしたりしないでください。幅・行数・文字の大きさは変数にしていないので、装飾からは変えません。
+- カードと画面の見た目は、交通情報の画面が CSS 変数で受け取ります。カード（列車・バスのカードと運行情報の枠）は `--card-bg`（`background` の値なので画像も重ねられる）と `--card-edge`（`box-shadow`）。画面は `--screen-bg`（地の色）、`--screen-font`（書体）、文字色の `--fg`（主）・`--soft`（本文の補足）・`--muted`（ラベル）・`--dim`（いちばん控えめ）、区切り線の `--rule` です。明るい地にするときは文字色の5つをそろえて変えます（種別の色の札と、見合わせ時の路線図は変わりません）。装飾の `theme.css` では `html[data-season="<名前>"][data-season-visible] { --card-bg: ...; }` のように変数だけを差し替えます。こうすると見合わせ時などに自動で元に戻ります。隠す条件を装飾の CSS に書き写したり、`!important` でカードの指定を上書きしたりしないでください。幅・行数・文字の大きさは変数にしていないので、装飾からは変えません。
 
 装飾を足すときは、そのフォルダに `meta.json` を置き、`theme.js` で `window.signageSeason.define('<名前>', ({screen, back, front, motion, hidden}) => { ...; return 後片付けの関数; })` を呼びます。`motion` が偽のときは動かさず、`hidden()` が真のあいだは描かないようにします（`hidden()` は `data-season-visible` が無いときと、ページが裏に回っているときに真）。transit を作り直せば、controller と管理画面には次の確認（30秒以内）で載ります。
 
