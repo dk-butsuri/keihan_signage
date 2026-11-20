@@ -246,7 +246,17 @@ window.signageSeason.define('christmas', ({ screen, back, front, motion, hidden 
   }
   const items = [bauble('a', 'red', 21, 54), star(84), bauble('b', 'gold', 17, 30), bauble('c', 'green', 23, 66), bauble('d', 'silver', 15, 44), bauble('e', 'red', 18, 22)];
   hang.innerHTML = items.map((svg, i) => `<div class="xmas-orn" style="--sway:${(4.2 + (i % 3) * .9).toFixed(1)}s;--delay:${(-i * 1.3).toFixed(1)}s">${svg}</div>`).join('')
-    + '<div class="xmas-label"><b>Merry Christmas</b><span>DECEMBER 25</span></div>';
+    + '<div class="xmas-label"><b>Merry Christmas</b><span class="xmas-day"></span></div>';
+  // 札の下の小さな文言は、画面の日付に合わせる（期間は管理画面で変えられるので、12/25 以外にも出る）
+  const day = hang.querySelector('.xmas-day');
+  function dayLabel() {
+    const now = new Date(typeof displayTime === 'function' ? displayTime() : Date.now());
+    const month = now.getMonth() + 1, date = now.getDate();
+    const left = month === 12 ? 25 - date : -1;
+    day.textContent = left === 0 ? 'DECEMBER 25' : left === 1 ? 'CHRISTMAS EVE'
+      : left > 1 ? `CHRISTMAS IN ${left} DAYS` : "SEASON'S GREETINGS";
+  }
+  dayLabel();
   front.append(hang);
   function placeHang() {
     const header = screen.querySelector('header'), name = screen.querySelector('#station-name');
@@ -309,7 +319,7 @@ window.signageSeason.define('christmas', ({ screen, back, front, motion, hidden 
   const observer = new ResizeObserver(layout);
   observer.observe(screen);
   // 一覧は定期的に作り直されるので、先頭のカードの位置を見直す
-  const timer = setInterval(() => { place(); placeHang(); }, 2000);
+  const timer = setInterval(() => { place(); placeHang(); dayLabel(); }, 2000);
   layout();
 
   let frame = 0, last = 0, skip = false, shown = 0, away = 0;
