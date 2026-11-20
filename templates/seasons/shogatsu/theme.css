@@ -18,3 +18,5 @@ html[data-season="shogatsu"][data-season-visible] {
 .ny-seal { position:absolute; width:62px; height:62px; }
 .ny-seal text { font-family:'Shippori Mincho', 'Yu Mincho', serif; font-weight:800; font-size:22px; fill:#FBF1E6; }
 .ny-cord { position:absolute; display:block; overflow:visible; }
+.ny-dream { position:absolute; writing-mode:vertical-rl; font:600 26px 'Shippori Mincho', 'Yu Mincho', serif; letter-spacing:.2em; color:#B8892E; opacity:0; transition:opacity 1.2s; }
+.ny-dream.is-shown { opacity:.9; }

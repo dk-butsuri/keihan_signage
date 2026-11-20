@@ -1,28 +1,9 @@
-// クリスマス: 雪の夜。各列の先頭のカードと画面の下端に雪が積もり、カードの後ろでは細かい雪と、ぼけた暖色の灯りがゆらぐ。
+// クリスマス: 雪の夜。各列の先頭のカードと画面の下端に雪が積もり、カードの後ろでは細かい雪が降る。
 // 見出しの空きには画面の上端から金の糸でガラスのオーナメントを吊るし、金の筆記体の札を添える。地とカードは深いもみの色（theme.css）。
+// ずっと見ている人への仕掛け: 雪は見せているあいだ少しずつ積もって厚くなり（時報で隠れると元に戻る）、
+// 数分に一度、淡いそりの影がカードの奥を横切って、先頭のトナカイの鼻だけが赤く光る。
 window.signageSeason.define('christmas', ({ screen, back, front, motion, hidden }) => {
   const rand = (a, b) => a + Math.random() * (b - a);
-
-  // ぼけた灯り: カードの後ろにだけ見える、金・赤・緑の大きな丸。ゆっくり明滅する
-  const glow = document.createElement('canvas');
-  glow.className = 'xmas-glow';
-  back.append(glow);
-  const glowContext = glow.getContext('2d');
-  const LIGHTS = ['242,196,107', '242,196,107', '255,226,170', '217,71,75', '79,176,110'];
-  let bulbs = [];
-  function lights(t) {
-    const { width: w, height: h } = glow;
-    glowContext.clearRect(0, 0, w, h);
-    glowContext.globalCompositeOperation = 'lighter';
-    for (const b of bulbs) {
-      const a = b.alpha * (.65 + .35 * Math.sin(t * b.speed + b.phase));
-      const g = glowContext.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);
-      g.addColorStop(0, `rgba(${b.color},${a})`); g.addColorStop(.55, `rgba(${b.color},${a * .55})`); g.addColorStop(1, `rgba(${b.color},0)`);
-      glowContext.fillStyle = g;
-      glowContext.beginPath(); glowContext.arc(b.x, b.y, b.r, 0, 6.2832); glowContext.fill();
-    }
-    glowContext.globalCompositeOperation = 'source-over';
-  }
 
   const canvas = document.createElement('canvas');
   canvas.className = 'xmas-snow';
@@ -32,9 +13,6 @@ window.signageSeason.define('christmas', ({ screen, back, front, motion, hidden 
   function resize() {
     const w = screen.clientWidth, h = screen.clientHeight;
     canvas.width = w; canvas.height = h;
-    glow.width = w; glow.height = h;
-    bulbs = Array.from({ length: 34 }, (_, i) => ({ x: rand(0, w), y: rand(h * .12, h), r: rand(26, 80),
-      color: LIGHTS[i % LIGHTS.length], alpha: rand(.10, .22), speed: rand(.25, .7), phase: rand(0, 6.28) }));
     flakes = Array.from({ length: 90 }, () => ({ x: rand(0, w), y: rand(0, h), r: rand(.8, 2.2),
       speed: rand(12, 34), alpha: rand(.2, .6), sway: rand(.3, .8), drift: rand(3, 10), phase: rand(0, 6.28) }));
   }
@@ -163,23 +141,78 @@ window.signageSeason.define('christmas', ({ screen, back, front, motion, hidden 
     hang.style.height = `${(header.getBoundingClientRect().bottom - origin.top) / scale - 14}px`;
   }
 
-  function layout() { resize(); snow(0, 0); lights(0); heap(); place(); placeHang(); }
+  // そりの影。カードの後ろの層を、小さく淡く横切る
+  const SLEIGH_FIRST = 60, SLEIGH_EVERY = 300, SLEIGH_SECONDS = 16;
+  const deer = (x, y, nose) => `<g transform="translate(${x} ${y})">`
+    + '<g stroke="#8A5A32" stroke-width="3.2" stroke-linecap="round"><path d="M11 4l13 9M7 5l7 13M-11 4l-14 8M-8 5l-5 13"/></g>'
+    + '<ellipse rx="17" ry="7.5" fill="#A8703F"/><path d="M10-3l9-15 7 3-6 15z" fill="#A8703F"/>'
+    + '<ellipse cx="27" cy="-18" rx="7.5" ry="4.6" transform="rotate(-14 27 -18)" fill="#A8703F"/>'
+    + '<path d="M23-22l-3-10m3 10l4-9m-6 3l-5-2m9 1l4-2" stroke="#D9B77A" stroke-width="1.7" stroke-linecap="round" fill="none"/>'
+    + '<circle cx="-18" cy="-3" r="2.6" fill="#F4EAD5"/>'
+    + `<circle cx="34.5" cy="-18.5" r="2.4" fill="${nose}"/></g>`;
+  const SLEIGH = '<svg viewBox="0 0 300 96" width="130" height="42">'
+    + '<path d="M78 46L150 52M150 52L222 46" stroke="#C9A227" stroke-width="1.4" fill="none"/>'
+    + deer(168, 56, '#3A2A1C') + deer(240, 50, '#FF3B30')
+    + '<circle cx="30" cy="38" r="15" fill="#2E8B4E"/><path d="M22 27q8-9 16 0" stroke="#C9A227" stroke-width="2" fill="none"/>'
+    + '<path d="M40 30q14-6 22 6l2 18h-26z" fill="#D8282F"/><rect x="38" y="48" width="27" height="5" fill="#F4EAD5"/>'
+    + '<circle cx="58" cy="24" r="7" fill="#F3C9A8"/><path d="M52 26q7 12 14 0q-1 9-7 10q-6-1-7-10z" fill="#FFFFFF"/>'
+    + '<path d="M50 21q8-17 18-3z" fill="#D8282F"/><rect x="49" y="19" width="19" height="4.5" rx="2" fill="#FFFFFF"/><circle cx="70" cy="17" r="3.2" fill="#FFFFFF"/>'
+    + '<path d="M62 40l16 6" stroke="#D8282F" stroke-width="5" stroke-linecap="round"/><circle cx="79" cy="46" r="3" fill="#F4EAD5"/>'
+    + '<path d="M8 44q0 26 24 26h46q18 0 20-22l-12 0q-2 10-10 10h-44q-10 0-12-14z" fill="#B81E26"/>'
+    + '<path d="M10 46q2 22 22 22h46q15 0 18-18" stroke="#F2C14E" stroke-width="2" fill="none"/>'
+    + '<path d="M30 70v10M72 70v10" stroke="#C9A227" stroke-width="2.5"/>'
+    + '<path d="M6 82h82q14 0 18-12" stroke="#F2C14E" stroke-width="3.2" stroke-linecap="round" fill="none"/>'
+    + '</svg>';
+  const sleigh = document.createElement('div');
+  sleigh.className = 'xmas-sleigh';
+  sleigh.innerHTML = SLEIGH + '<i class="xmas-nose"></i>';
+  back.append(sleigh);
+  let route = null;
+  function fly(s) {
+    const n = Math.floor((s - SLEIGH_FIRST) / SLEIGH_EVERY), phase = (s - SLEIGH_FIRST - n * SLEIGH_EVERY) / SLEIGH_SECONDS;
+    if (s < SLEIGH_FIRST || phase >= 1) { sleigh.style.visibility = 'hidden'; route = null; return; }
+    const { clientWidth: w, clientHeight: h } = screen;
+    route = route || { y: rand(h * .2, h * .85), lift: rand(30, 90) };
+    const x = -160 + (w + 320) * phase, y = route.y - route.lift * Math.sin(Math.PI * phase) + Math.sin(s * 2.2) * 4;
+    sleigh.style.visibility = 'visible';
+    sleigh.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${(-Math.cos(Math.PI * phase) * 6).toFixed(2)}deg)`;
+  }
+
+  // 積もる雪。見せている時間が長いほど厚くなる（40分でいちばん厚く）。隠れたら最初から
+  const GROW_SECONDS = 40 * 60;
+  function grow(k) {
+    const scale = (.6 + 1.5 * k).toFixed(3);
+    for (const svg of caps) svg.style.scale = `1 ${scale}`;
+    drift.style.scale = `1 ${(.7 + 1.1 * k).toFixed(3)}`;
+  }
+
+  function layout() { resize(); snow(0, 0); heap(); place(); placeHang(); }
   const observer = new ResizeObserver(layout);
   observer.observe(screen);
   // 一覧は定期的に作り直されるので、先頭のカードの位置を見直す
   const timer = setInterval(() => { place(); placeHang(); }, 2000);
   layout();
 
-  let frame = 0, last = 0, skip = false;
+  let frame = 0, last = 0, skip = false, shown = 0, away = 0;
   function tick(now) {
     frame = requestAnimationFrame(tick);
     skip = !skip;
-    if (skip || hidden()) { if (!skip) last = now; return; }
+    if (skip) return;
     const dt = Math.min(.1, (now - (last || now)) / 1000);
     last = now;
+    if (hidden()) {
+      // 時報などで少し隠れただけなら続きから、3秒より長く隠れたら雪もそりも最初から
+      away += dt;
+      if (away > 3) shown = 0;
+      return;
+    }
+    away = 0;
+    shown += dt;
     snow(dt, now / 1000);
-    lights(now / 1000);
+    grow(Math.min(1, shown / GROW_SECONDS));
+    fly(shown);
   }
+  grow(.27);
   if (motion) frame = requestAnimationFrame(tick);
 
   return () => { cancelAnimationFrame(frame); clearInterval(timer); observer.disconnect(); };

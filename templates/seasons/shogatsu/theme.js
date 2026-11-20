@@ -1,6 +1,8 @@
 // 正月: 年賀状。生成りの和紙（繊維と、右上・左下の霞に散らした金砂子と切箔）に、墨の明朝の文字。駅名の横に朱の「賀正」の印、見出しの下線は紅白と金の水引。
 // 地・文字色・書体は theme.css の変数で変える（見せてよいときだけ）。和紙は一度描くだけで動かさない。
-window.signageSeason.define('shogatsu', ({ screen, back, front }) => {
+// ずっと見ている人への仕掛け: 数分に一度、右上の金砂子の一部が離れて見出しの空きに集まり、
+// 富士山と初日の出、その年の西暦（「謹賀新年」を添える）を交互にかたどってから、元の場所へ散って戻る。
+window.signageSeason.define('shogatsu', ({ screen, back, front, motion, hidden }) => {
   const canvas = document.createElement('canvas');
   canvas.className = 'ny-paper';
   back.append(canvas);
@@ -120,10 +122,93 @@ window.signageSeason.define('shogatsu', ({ screen, back, front }) => {
     seal.style.top = `${(text.top - origin.top) / scale + text.height / scale / 2 - 31}px`;
   }
 
-  function layout() { paper(); place(); }
+  // かたどる形。200×140 の枠に描き、塗った所から点を拾う。西暦は画面の日付の年
+  const year = () => new Date(typeof displayTime === 'function' ? displayTime() : Date.now()).getFullYear();
+  const DREAMS = [
+    // 富士山と初日の出
+    { lines: ['M0 138L68 48Q76 40 86 42L114 42Q124 40 132 48L200 138', 'M56 64L72 76L86 64L100 78L114 64L128 76L144 64', 'M148 26A18 18 0 1 0 184 26A18 18 0 1 0 148 26'] },
+    { text: () => String(year()), caption: '謹賀新年' }
+  ];
+  const COUNT = 520, FIRST = 40, EVERY = 180, GATHER = 3.5, HOLD = 6, SCATTER = 3.5;
+  function points(dream) {
+    const c = document.createElement('canvas'); c.width = 200; c.height = 140;
+    const g = c.getContext('2d'); g.fillStyle = '#000';
+    if (dream.text) {
+      g.font = "800 92px 'Shippori Mincho', serif"; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(dream.text(), 100, 74, 196);
+    } else {
+      g.strokeStyle = '#000'; g.lineWidth = 5; g.lineJoin = g.lineCap = 'round';
+      for (const d of dream.lines) g.stroke(new Path2D(d));
+    }
+    const data = g.getImageData(0, 0, 200, 140).data, list = [];
+    for (let y = 1; y < 140; y += 3) for (let x = 1; x < 200; x += 3) if (data[(y * 200 + x) * 4 + 3] > 128) list.push([x, y]);
+    const r = random(977);
+    return Array.from({ length: COUNT }, (_, i) => { const [x, y] = list[Math.floor(i * list.length / COUNT)]; return [x + (r() - .5) * 2.4, y + (r() - .5) * 2.4]; })
+      .sort(() => r() - .5);
+  }
+  const shapes = DREAMS.map(dream => dream.text ? null : points(dream));
+  const dust = document.createElement('canvas');
+  dust.className = 'ny-paper';
+  front.append(dust);
+  const caption = document.createElement('div');
+  caption.className = 'ny-dream';
+  front.append(caption);
+  let home = [], spot = { x: 0, y: 0, scale: .8 };
+  function homes() {
+    const w = screen.clientWidth, h = screen.clientHeight, r = random(4242);
+    dust.width = w; dust.height = h;
+    home = Array.from({ length: COUNT }, () => [w * .80 + gauss(r) * w * .3, h * .03 + Math.abs(gauss(r)) * h * .09, .5 + r() * 1.3, r() * 6.28]);
+    const name = screen.querySelector('#station-name'), date = screen.querySelector('#clock-date'), header = screen.querySelector('header');
+    if (!name || !date || !header) return;
+    const origin = screen.getBoundingClientRect(), scale = origin.width / screen.clientWidth || 1;
+    const left = (seal.getBoundingClientRect().right - origin.left) / scale, right = (date.getBoundingClientRect().left - origin.left) / scale;
+    const top = (header.getBoundingClientRect().top - origin.top) / scale;
+    spot = { x: (left + right) / 2 - 100 * .8 - 40, y: Math.max(8, top - 30), scale: .8 };
+    caption.style.left = `${spot.x + 200 * spot.scale + 22}px`;
+    caption.style.top = `${spot.y + 10}px`;
+  }
+  const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  function dream(s) {
+    const c = dust.getContext('2d');
+    c.clearRect(0, 0, dust.width, dust.height);
+    const n = Math.floor((s - FIRST) / EVERY), t = s - FIRST - n * EVERY;
+    if (s < FIRST || t > GATHER + HOLD + SCATTER) { caption.classList.remove('is-shown'); return false; }
+    const dreamNow = DREAMS[n % DREAMS.length];
+    const shape = shapes[n % DREAMS.length] || (dreamNow.cached && dreamNow.cached.year === year() ? dreamNow.cached.points : (dreamNow.cached = { year: year(), points: points(dreamNow) }).points);
+    caption.textContent = dreamNow.caption || '';
+    caption.classList.toggle('is-shown', !!dreamNow.caption && t > GATHER * .8 && t < GATHER + HOLD);
+    for (let i = 0; i < COUNT; i++) {
+      // 1粒ずつ少しずらして動き出す
+      const delay = (i % 40) / 40 * .9;
+      const p = t < GATHER + HOLD ? ease(Math.min(1, Math.max(0, (t - delay) / (GATHER - .9)))) : 1 - ease(Math.min(1, Math.max(0, (t - GATHER - HOLD - delay) / (SCATTER - .9))));
+      const [hx, hy, size, phase] = home[i], [sx, sy] = shape[i];
+      const tx = spot.x + sx * spot.scale, ty = spot.y + sy * spot.scale;
+      const bend = Math.sin(p * Math.PI) * 40 * Math.sin(phase);
+      const x = hx + (tx - hx) * p + bend, y = hy + (ty - hy) * p - Math.sin(p * Math.PI) * 30;
+      c.globalAlpha = .55 + .45 * Math.abs(Math.sin(s * 2 + phase));
+      c.fillStyle = i % 7 ? '#E2BC5C' : '#FFF1C2';
+      c.beginPath(); c.arc(x, y, size, 0, 6.2832); c.fill();
+    }
+    c.globalAlpha = 1;
+    return true;
+  }
+
+  function layout() { paper(); place(); homes(); }
   const observer = new ResizeObserver(layout);
   observer.observe(screen);
   const timer = setInterval(place, 5000);
   layout();
-  return () => { clearInterval(timer); observer.disconnect(); };
+  let frame = 0, last = 0, skip = false, shown = 0, drawn = false;
+  function tick(now) {
+    frame = requestAnimationFrame(tick);
+    skip = !skip;
+    if (skip) return;
+    const dt = Math.min(.1, (now - (last || now)) / 1000);
+    last = now;
+    if (hidden()) { if (drawn) { dust.getContext('2d').clearRect(0, 0, dust.width, dust.height); caption.classList.remove('is-shown'); drawn = false; } return; }
+    shown += dt;
+    drawn = dream(shown);
+  }
+  if (motion) frame = requestAnimationFrame(tick);
+  return () => { cancelAnimationFrame(frame); clearInterval(timer); observer.disconnect(); };
 });
