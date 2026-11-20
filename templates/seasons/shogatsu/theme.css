@@ -1,8 +1,10 @@
+/* 数字と「:」「.」だけは、いつもの画面と同じ形の角ゴシック（明朝の数字は時刻として読むと違和感が強かった） */
+@import url('https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+Antique:wght@300;400;500;700&text=0123456789%3A.&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700;800&display=swap');
 /* 年賀状: 生成りの和紙に墨の明朝、金砂子、朱の印。見せてよいときだけ、画面の地・文字色・書体ごと変える */
 html[data-season="shogatsu"][data-season-visible] {
   --screen-bg: #F2ECDF;
-  --screen-font: 'Shippori Mincho', 'Yu Mincho', serif;
+  --screen-font: 'Zen Kaku Gothic Antique', 'Shippori Mincho', 'Yu Mincho', serif;
   --fg: #1C1814;
   --soft: #3A332C;
   --muted: #6B6156;
