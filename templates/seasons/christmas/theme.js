@@ -16,37 +16,109 @@ window.signageSeason.define('christmas', ({ screen, back, front, motion, hidden 
     let seed = 25;
     const r = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
     const sky = c.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, '#0A1622'); sky.addColorStop(.55, '#0E2230'); sky.addColorStop(1, '#16303A');
+    sky.addColorStop(0, '#08131E'); sky.addColorStop(.5, '#0D2130'); sky.addColorStop(1, '#183444');
     c.fillStyle = sky; c.fillRect(0, 0, w, h);
-    // 月のにじみ（見出しの空き、札と時計のあいだ）
-    const moon = c.createRadialGradient(w * .64, h * .07, 0, w * .64, h * .07, h * .45);
-    moon.addColorStop(0, 'rgba(220,235,255,.28)'); moon.addColorStop(.25, 'rgba(180,205,235,.10)'); moon.addColorStop(1, 'rgba(180,205,235,0)');
-    c.fillStyle = moon; c.fillRect(0, 0, w, h);
-    c.fillStyle = 'rgba(240,246,255,.85)'; c.beginPath(); c.arc(w * .64, h * .07, 22, 0, 6.2832); c.fill();
-    // もみの木の林。遠いほど小さく青白く、近いほど大きく暗い。枝の上に雪
-    const rows = [
-      { base: h * .60, size: [40, 70], gap: [22, 40], fill: '#22404A', snow: 'rgba(200,220,236,.32)' },
-      { base: h * .78, size: [60, 105], gap: [40, 70], fill: '#173530', snow: 'rgba(210,228,242,.42)' },
-      { base: h * .97, size: [90, 150], gap: [70, 130], fill: '#0E2420', snow: 'rgba(220,234,246,.5)' }
-    ];
-    for (const row of rows) {
-      const ground = c.createLinearGradient(0, row.base - 10, 0, h);
-      ground.addColorStop(0, row.snow); ground.addColorStop(1, 'rgba(120,145,170,.18)');
-      for (let x = -40; x < w + 40; x += row.gap[0] + r() * (row.gap[1] - row.gap[0])) {
-        const size = row.size[0] + r() * (row.size[1] - row.size[0]), y = row.base - r() * size * .15;
-        for (let k = 0; k < 4; k++) {
-          const top = y - size * (1 - k * .2), half = size * (.18 + k * .07), bottom = top + size * .42;
-          c.fillStyle = row.fill;
-          c.beginPath(); c.moveTo(x, top); c.lineTo(x + half, bottom); c.lineTo(x - half, bottom); c.closePath(); c.fill();
-          c.fillStyle = row.snow;
-          c.beginPath(); c.moveTo(x, top); c.lineTo(x + half * .55, top + size * .2); c.quadraticCurveTo(x, top + size * .14, x - half * .55, top + size * .2); c.closePath(); c.fill();
-        }
-      }
-      c.fillStyle = ground;
-      c.beginPath(); c.moveTo(0, row.base);
-      for (let x = 0; x <= w; x += 60) c.lineTo(x, row.base + Math.sin(x / 140 + row.base) * 6);
-      c.lineTo(w, h); c.lineTo(0, h); c.closePath(); c.fill();
+    // 星
+    for (let i = 0; i < 160; i++) {
+      c.globalAlpha = .2 + r() * .6; c.fillStyle = r() < .2 ? '#FFF3D6' : '#DCE8FF';
+      c.beginPath(); c.arc(r() * w, r() * h * .55, .4 + r() * r() * 1.4, 0, 6.2832); c.fill();
     }
+    c.globalAlpha = 1;
+    // 月（見出しの空き、札と時計のあいだ）
+    const mx = w * .64, my = h * .07;
+    const moon = c.createRadialGradient(mx, my, 0, mx, my, h * .45);
+    moon.addColorStop(0, 'rgba(220,235,255,.26)'); moon.addColorStop(.25, 'rgba(180,205,235,.09)'); moon.addColorStop(1, 'rgba(180,205,235,0)');
+    c.fillStyle = moon; c.fillRect(0, 0, w, h);
+    c.fillStyle = 'rgba(240,246,255,.9)'; c.beginPath(); c.arc(mx, my, 22, 0, 6.2832); c.fill();
+
+    // 丘: 3段。遠いほど高く・青白く・霞む
+    const rows = [
+      { base: h * .58, amp: [26, 12], size: [34, 64], gap: [10, 46], fill: '#1E3A44', snow: '#8AA2B2', ground: '#5C7686', low: '#2C4654', haze: 'rgba(40,70,88,.45)' },
+      { base: h * .76, amp: [34, 14], size: [56, 104], gap: [16, 70], fill: '#12302A', snow: '#B4C7D4', ground: '#7F95A6', low: '#36505E', haze: 'rgba(30,58,72,.3)' },
+      { base: h * .93, amp: [22, 10], size: [86, 150], gap: [24, 110], fill: '#0B2420', snow: '#D3DFE9', ground: '#9DB0BF', low: '#3E5666', haze: null }
+    ];
+    rows.forEach((row, n) => {
+      const p1 = r() * 6.28, p2 = r() * 6.28, f1 = 260 + r() * 200, f2 = 90 + r() * 60;
+      const hill = x => row.base + Math.sin(x / f1 + p1) * row.amp[0] + Math.sin(x / f2 + p2) * row.amp[1];
+      // 地面
+      const g = c.createLinearGradient(0, row.base - row.amp[0] - row.amp[1], 0, h);
+      g.addColorStop(0, row.ground); g.addColorStop(.3, row.low); g.addColorStop(1, '#14242C');
+      c.fillStyle = g;
+      c.beginPath(); c.moveTo(0, h);
+      for (let x = 0; x <= w + 20; x += 10) c.lineTo(x, hill(x));
+      c.lineTo(w, h); c.closePath(); c.fill();
+      // 丘の稜線の雪のつや
+      c.strokeStyle = row.snow; c.globalAlpha = .5; c.lineWidth = 2;
+      c.beginPath(); for (let x = 0; x <= w + 20; x += 10) x ? c.lineTo(x, hill(x) + 1) : c.moveTo(x, hill(x) + 1); c.stroke();
+      c.globalAlpha = 1;
+      // 木: 群れと切れ目をつくりながら並べる
+      let x = -30 + r() * 40;
+      while (x < w + 40) {
+        if (r() < .12) { x += 90 + r() * 200; continue; }
+        const size = row.size[0] + Math.pow(r(), 1.4) * (row.size[1] - row.size[0]);
+        fir(c, x, hill(x) + size * .04, size, row, r);
+        x += row.gap[0] + r() * (row.gap[1] - row.gap[0]);
+      }
+      // 小屋（近い丘の右寄り。運行情報の下の空きから見える）
+      if (n === 1) cabin(c, w * .875, hill(w * .875) + 4, r);
+      // 手前の段との間の霞
+      if (row.haze) {
+        const top = row.base - 120, bottom = rows[n + 1].base;
+        const mist = c.createLinearGradient(0, top, 0, bottom);
+        mist.addColorStop(0, 'rgba(40,70,88,0)'); mist.addColorStop(.6, row.haze); mist.addColorStop(1, 'rgba(40,70,88,0)');
+        c.fillStyle = mist; c.fillRect(0, top, w, bottom - top);
+      }
+    });
+  }
+  // もみの木。下の段から順に、枝の固まりを塗ってその上に雪の塊を載せる。根元は雪に埋まり、影が落ちる
+  function fir(c, x, y, size, row, r) {
+    const tiers = 4 + Math.floor(r() * 3), lean = (r() - .5) * size * .05, width = .32 + r() * .12;
+    const trunkH = size * .07, top = y - size, tierH = (size - trunkH) / (tiers * .8 + .2);
+    c.fillStyle = 'rgba(5,15,20,.3)';
+    c.beginPath(); c.ellipse(x + size * .1, y + 1, size * width * .9, size * .045, 0, 0, 6.2832); c.fill();
+    c.fillStyle = '#2A1E18'; c.fillRect(x - size * .03, y - trunkH - 2, size * .06, trunkH + 3);
+    for (let i = tiers - 1; i >= 0; i--) {
+      const cx = x + lean * (1 - i / tiers), t0 = top + tierH * .8 * i, t1 = t0 + tierH;
+      const half = size * width * (.3 + .7 * (i + 1) / tiers) * (.9 + r() * .2);
+      const dropR = tierH * (.08 + r() * .14), dropL = tierH * (.08 + r() * .14);
+      c.fillStyle = row.fill;
+      c.beginPath(); c.moveTo(cx, t0);
+      c.quadraticCurveTo(cx + half * .45, t0 + tierH * .55, cx + half, t1 + dropR);
+      c.lineTo(cx + half * .55, t1 - tierH * .06); c.lineTo(cx + half * .2, t1 + tierH * .04);
+      c.lineTo(cx - half * .2, t1 - tierH * .04); c.lineTo(cx - half * .55, t1 + tierH * .04);
+      c.lineTo(cx - half, t1 + dropL);
+      c.quadraticCurveTo(cx - half * .45, t0 + tierH * .55, cx, t0);
+      c.fill();
+      // 枝の上の雪の塊（枝先へ行くほど薄く、ときどき片側だけ）
+      const t = tierH * (.16 + r() * .1);
+      c.fillStyle = row.snow;
+      for (const side of [1, -1]) {
+        if (side < 0 && r() < .2) continue;
+        const tipX = cx + side * half * (.85 + r() * .1), tipY = (side > 0 ? t1 + dropR : t1 + dropL) - tierH * .08;
+        c.beginPath(); c.moveTo(cx, t0 - 1);
+        c.quadraticCurveTo(cx + side * half * .45, t0 + tierH * .5, tipX, tipY);
+        c.quadraticCurveTo(cx + side * half * .5, t0 + tierH * .5 + t, cx, t0 + t * 1.2);
+        c.fill();
+      }
+    }
+    // 根元の雪だまり
+    c.fillStyle = row.ground;
+    c.beginPath(); c.ellipse(x, y + 1, size * width * .5, size * .04, 0, Math.PI, 0); c.fill();
+  }
+  // 雪をかぶった小屋。窓に暖かい灯り
+  function cabin(c, x, y, r) {
+    const w = 64, h = 36;
+    c.fillStyle = 'rgba(5,15,20,.35)'; c.beginPath(); c.ellipse(x + 10, y + 2, 52, 6, 0, 0, 6.2832); c.fill();
+    c.fillStyle = '#2B201B'; c.fillRect(x - w / 2, y - h, w, h);
+    c.fillStyle = '#3A2B23'; c.fillRect(x + w / 2 - 14, y - h - 26, 9, 18);
+    c.fillStyle = '#D9E4EE';
+    c.beginPath(); c.moveTo(x - w / 2 - 10, y - h + 2); c.lineTo(x, y - h - 30); c.lineTo(x + w / 2 + 10, y - h + 2); c.quadraticCurveTo(x, y - h - 6, x - w / 2 - 10, y - h + 2); c.fill();
+    const glow = c.createRadialGradient(x - 12, y - 18, 0, x - 12, y - 18, 46);
+    glow.addColorStop(0, 'rgba(255,190,110,.45)'); glow.addColorStop(1, 'rgba(255,190,110,0)');
+    c.fillStyle = glow; c.fillRect(x - 70, y - 70, 120, 100);
+    c.fillStyle = '#FFC979'; c.fillRect(x - 20, y - 26, 16, 13); c.fillRect(x + 8, y - 26, 12, 13);
+    c.fillStyle = '#2B201B'; c.fillRect(x - 12.6, y - 26, 1.4, 13); c.fillRect(x - 20, y - 20, 16, 1.4);
+    c.fillStyle = '#C8D6E2'; c.beginPath(); c.ellipse(x, y + 1, 46, 6, 0, Math.PI, 0); c.fill();
   }
 
   const canvas = document.createElement('canvas');
