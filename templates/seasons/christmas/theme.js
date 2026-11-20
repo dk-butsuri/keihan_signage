@@ -1,7 +1,8 @@
 // クリスマス: 雪の夜。各列の先頭のカードと画面の下端に雪が積もり、カードの後ろでは細かい雪が降る。
 // 見出しの空きには画面の上端から金の糸でガラスのオーナメントを吊るし、金の筆記体の札を添える。地とカードは深いもみの色（theme.css）。
 // ずっと見ている人への仕掛け: 雪は見せているあいだ少しずつ積もって厚くなり（時報で隠れると元に戻る）、
-// 数分に一度、淡いそりの影がカードの奥を横切って、先頭のトナカイの鼻だけが赤く光る。
+// 数分に一度、淡いそりの影がカードの奥（すりガラスの向こう）を横切って、先頭のトナカイの鼻だけが赤く光る。
+// すりガラスのカードの角の霜も、雪と同じ速さで広がる。
 window.signageSeason.define('christmas', ({ screen, back, front, motion, hidden }) => {
   const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -13,7 +14,7 @@ window.signageSeason.define('christmas', ({ screen, back, front, motion, hidden 
   function resize() {
     const w = screen.clientWidth, h = screen.clientHeight;
     canvas.width = w; canvas.height = h;
-    flakes = Array.from({ length: 90 }, () => ({ x: rand(0, w), y: rand(0, h), r: rand(.8, 2.2),
+    flakes = Array.from({ length: 150 }, () => ({ x: rand(0, w), y: rand(0, h), r: rand(.8, 2.2),
       speed: rand(12, 34), alpha: rand(.2, .6), sway: rand(.3, .8), drift: rand(3, 10), phase: rand(0, 6.28) }));
   }
   function snow(dt, t) {
@@ -184,6 +185,8 @@ window.signageSeason.define('christmas', ({ screen, back, front, motion, hidden 
     const scale = (.6 + 1.5 * k).toFixed(3);
     for (const svg of caps) svg.style.scale = `1 ${scale}`;
     drift.style.scale = `1 ${(.7 + 1.1 * k).toFixed(3)}`;
+    // カードの角の霜も同じ速さで広がる（theme.css の --xmas-frost）
+    screen.style.setProperty('--xmas-frost', (.15 + .85 * k).toFixed(3));
   }
 
   function layout() { resize(); snow(0, 0); heap(); place(); placeHang(); }
@@ -215,5 +218,5 @@ window.signageSeason.define('christmas', ({ screen, back, front, motion, hidden 
   grow(.27);
   if (motion) frame = requestAnimationFrame(tick);
 
-  return () => { cancelAnimationFrame(frame); clearInterval(timer); observer.disconnect(); };
+  return () => { cancelAnimationFrame(frame); clearInterval(timer); observer.disconnect(); screen.style.removeProperty('--xmas-frost'); };
 });

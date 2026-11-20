@@ -42,7 +42,7 @@ window.signageSeason.define('shogatsu', ({ screen, back, front, motion, hidden }
       g.addColorStop(0, '#B8892E'); g.addColorStop(.45, '#F3D88C'); g.addColorStop(.6, '#E2BC5C'); g.addColorStop(1, '#A87B26');
       return g;
     };
-    for (const [cx, cy, rx, ry, count] of [[w * .80, h * .03, w * .34, h * .11, 2600], [w * .16, h * .99, w * .36, h * .12, 2300]]) {
+    for (const [cx, cy, rx, ry, count] of [[w * .80, h * .03, w * .34, h * .11, 2100], [w * .16, h * .99, w * .36, h * .12, 2300]]) {
       for (let i = 0; i < count; i++) {
         const x = cx + gauss(r) * rx, y = cy + gauss(r) * ry, big = r();
         if (big > .988) {
@@ -168,46 +168,56 @@ window.signageSeason.define('shogatsu', ({ screen, back, front, motion, hidden }
     caption.style.top = `${spot.y + 10}px`;
   }
   const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  // 動く粒は、ふだんも右上の金砂子の一部として元の場所に置いておく（形をかたどるときは、その粒そのものが飛んで行って戻る）
+  let resting = false;
   function dream(s) {
+    const n = Math.floor((s - FIRST) / EVERY), t = s - FIRST - n * EVERY;
+    const active = s >= FIRST && t <= GATHER + HOLD + SCATTER;
+    caption.classList.toggle('is-shown', active && !!DREAMS[n % DREAMS.length].caption && t > GATHER * .8 && t < GATHER + HOLD);
+    if (!active && resting) return;
+    resting = !active;
     const c = dust.getContext('2d');
     c.clearRect(0, 0, dust.width, dust.height);
-    const n = Math.floor((s - FIRST) / EVERY), t = s - FIRST - n * EVERY;
-    if (s < FIRST || t > GATHER + HOLD + SCATTER) { caption.classList.remove('is-shown'); return false; }
-    const dreamNow = DREAMS[n % DREAMS.length];
-    const shape = shapes[n % DREAMS.length] || (dreamNow.cached && dreamNow.cached.year === year() ? dreamNow.cached.points : (dreamNow.cached = { year: year(), points: points(dreamNow) }).points);
-    caption.textContent = dreamNow.caption || '';
-    caption.classList.toggle('is-shown', !!dreamNow.caption && t > GATHER * .8 && t < GATHER + HOLD);
+    let shape = null;
+    if (active) {
+      const dreamNow = DREAMS[n % DREAMS.length];
+      shape = shapes[n % DREAMS.length] || (dreamNow.cached && dreamNow.cached.year === year() ? dreamNow.cached.points : (dreamNow.cached = { year: year(), points: points(dreamNow) }).points);
+      caption.textContent = dreamNow.caption || '';
+    }
     for (let i = 0; i < COUNT; i++) {
-      // 1粒ずつ少しずらして動き出す
-      const delay = (i % 40) / 40 * .9;
-      const p = t < GATHER + HOLD ? ease(Math.min(1, Math.max(0, (t - delay) / (GATHER - .9)))) : 1 - ease(Math.min(1, Math.max(0, (t - GATHER - HOLD - delay) / (SCATTER - .9))));
-      const [hx, hy, size, phase] = home[i], [sx, sy] = shape[i];
-      const tx = spot.x + sx * spot.scale, ty = spot.y + sy * spot.scale;
-      const bend = Math.sin(p * Math.PI) * 40 * Math.sin(phase);
-      const x = hx + (tx - hx) * p + bend, y = hy + (ty - hy) * p - Math.sin(p * Math.PI) * 30;
-      c.globalAlpha = .55 + .45 * Math.abs(Math.sin(s * 2 + phase));
-      c.fillStyle = i % 7 ? '#E2BC5C' : '#FFF1C2';
+      const [hx, hy, size, phase] = home[i];
+      let x = hx, y = hy, p = 0;
+      if (shape) {
+        // 1粒ずつ少しずらして動き出す
+        const delay = (i % 40) / 40 * .9;
+        p = t < GATHER + HOLD ? ease(Math.min(1, Math.max(0, (t - delay) / (GATHER - .9)))) : 1 - ease(Math.min(1, Math.max(0, (t - GATHER - HOLD - delay) / (SCATTER - .9))));
+        const [sx, sy] = shape[i], tx = spot.x + sx * spot.scale, ty = spot.y + sy * spot.scale;
+        x = hx + (tx - hx) * p + Math.sin(p * Math.PI) * 40 * Math.sin(phase);
+        y = hy + (ty - hy) * p - Math.sin(p * Math.PI) * 30;
+      }
+      // 止まっているときは周りの金砂子と同じ見え方。飛んでいるあいだと形の中では少しきらめく
+      c.globalAlpha = (.5 + .4 * Math.abs(Math.sin(phase * 3))) * (1 - .25 * p) + p * .25 * (.6 + .4 * Math.abs(Math.sin(s * 2 + phase)));
+      c.fillStyle = i % 7 ? '#D9B45A' : '#F3D88C';
       c.beginPath(); c.arc(x, y, size, 0, 6.2832); c.fill();
     }
     c.globalAlpha = 1;
-    return true;
   }
 
-  function layout() { paper(); place(); homes(); }
+  function layout() { paper(); place(); homes(); resting = false; dream(0); }
   const observer = new ResizeObserver(layout);
   observer.observe(screen);
   const timer = setInterval(place, 5000);
   layout();
-  let frame = 0, last = 0, skip = false, shown = 0, drawn = false;
+  let frame = 0, last = 0, skip = false, shown = 0;
   function tick(now) {
     frame = requestAnimationFrame(tick);
     skip = !skip;
     if (skip) return;
     const dt = Math.min(.1, (now - (last || now)) / 1000);
     last = now;
-    if (hidden()) { if (drawn) { dust.getContext('2d').clearRect(0, 0, dust.width, dust.height); caption.classList.remove('is-shown'); drawn = false; } return; }
+    if (hidden()) return;
     shown += dt;
-    drawn = dream(shown);
+    dream(shown);
   }
   if (motion) frame = requestAnimationFrame(tick);
   return () => { cancelAnimationFrame(frame); clearInterval(timer); observer.disconnect(); };
