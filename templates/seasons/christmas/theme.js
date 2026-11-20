@@ -1,10 +1,53 @@
-// クリスマス: 雪の夜。各列の先頭のカードと画面の下端に雪が積もり、カードの後ろでは細かい雪が降る。
+// クリスマス: 雪の夜。奥に月と雪をかぶったもみの林の景色を描き、カード（すりガラス）の向こうにぼやけて見せる。各列の先頭のカードと画面の下端に雪が積もり、カードの後ろでは細かい雪が降る。
 // 見出しの空きには画面の上端から金の糸でガラスのオーナメントを吊るし、金の筆記体の札を添える。地とカードは深いもみの色（theme.css）。
 // ずっと見ている人への仕掛け: 雪は見せているあいだ少しずつ積もって厚くなり（時報で隠れると元に戻る）、
 // 数分に一度、淡いそりの影がカードの奥（すりガラスの向こう）を横切って、先頭のトナカイの鼻だけが赤く光る。
 // すりガラスのカードの角の霜も、雪と同じ速さで広がる。
 window.signageSeason.define('christmas', ({ screen, back, front, motion, hidden }) => {
   const rand = (a, b) => a + Math.random() * (b - a);
+
+  // 雪の夜の景色。すりガラスのカードの向こうに、ぼやけて続いて見える（一度描くだけ）
+  const scene = document.createElement('canvas');
+  scene.className = 'xmas-snow';
+  back.append(scene);
+  function landscape(w, h) {
+    scene.width = w; scene.height = h;
+    const c = scene.getContext('2d');
+    let seed = 25;
+    const r = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    const sky = c.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#0A1622'); sky.addColorStop(.55, '#0E2230'); sky.addColorStop(1, '#16303A');
+    c.fillStyle = sky; c.fillRect(0, 0, w, h);
+    // 月のにじみ（見出しの空き、札と時計のあいだ）
+    const moon = c.createRadialGradient(w * .64, h * .07, 0, w * .64, h * .07, h * .45);
+    moon.addColorStop(0, 'rgba(220,235,255,.28)'); moon.addColorStop(.25, 'rgba(180,205,235,.10)'); moon.addColorStop(1, 'rgba(180,205,235,0)');
+    c.fillStyle = moon; c.fillRect(0, 0, w, h);
+    c.fillStyle = 'rgba(240,246,255,.85)'; c.beginPath(); c.arc(w * .64, h * .07, 22, 0, 6.2832); c.fill();
+    // もみの木の林。遠いほど小さく青白く、近いほど大きく暗い。枝の上に雪
+    const rows = [
+      { base: h * .60, size: [40, 70], gap: [22, 40], fill: '#22404A', snow: 'rgba(200,220,236,.32)' },
+      { base: h * .78, size: [60, 105], gap: [40, 70], fill: '#173530', snow: 'rgba(210,228,242,.42)' },
+      { base: h * .97, size: [90, 150], gap: [70, 130], fill: '#0E2420', snow: 'rgba(220,234,246,.5)' }
+    ];
+    for (const row of rows) {
+      const ground = c.createLinearGradient(0, row.base - 10, 0, h);
+      ground.addColorStop(0, row.snow); ground.addColorStop(1, 'rgba(120,145,170,.18)');
+      for (let x = -40; x < w + 40; x += row.gap[0] + r() * (row.gap[1] - row.gap[0])) {
+        const size = row.size[0] + r() * (row.size[1] - row.size[0]), y = row.base - r() * size * .15;
+        for (let k = 0; k < 4; k++) {
+          const top = y - size * (1 - k * .2), half = size * (.18 + k * .07), bottom = top + size * .42;
+          c.fillStyle = row.fill;
+          c.beginPath(); c.moveTo(x, top); c.lineTo(x + half, bottom); c.lineTo(x - half, bottom); c.closePath(); c.fill();
+          c.fillStyle = row.snow;
+          c.beginPath(); c.moveTo(x, top); c.lineTo(x + half * .55, top + size * .2); c.quadraticCurveTo(x, top + size * .14, x - half * .55, top + size * .2); c.closePath(); c.fill();
+        }
+      }
+      c.fillStyle = ground;
+      c.beginPath(); c.moveTo(0, row.base);
+      for (let x = 0; x <= w; x += 60) c.lineTo(x, row.base + Math.sin(x / 140 + row.base) * 6);
+      c.lineTo(w, h); c.lineTo(0, h); c.closePath(); c.fill();
+    }
+  }
 
   const canvas = document.createElement('canvas');
   canvas.className = 'xmas-snow';
@@ -14,6 +57,7 @@ window.signageSeason.define('christmas', ({ screen, back, front, motion, hidden 
   function resize() {
     const w = screen.clientWidth, h = screen.clientHeight;
     canvas.width = w; canvas.height = h;
+    landscape(w, h);
     flakes = Array.from({ length: 150 }, () => ({ x: rand(0, w), y: rand(0, h), r: rand(.8, 2.2),
       speed: rand(12, 34), alpha: rand(.2, .6), sway: rand(.3, .8), drift: rand(3, 10), phase: rand(0, 6.28) }));
   }
