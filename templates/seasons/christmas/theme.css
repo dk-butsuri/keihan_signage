@@ -1,25 +1,9 @@
-@import url('https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@300;500;700&display=swap');
-/* 赤いニットのセーター: 編み目の地、上下の縁に編み込み模様、カードは緑のフェルトにステッチ。見せてよいときだけ、画面の地・文字色・書体ごと変える */
-html[data-season="christmas"][data-season-visible] {
-  --screen-bg: #7B1C24;
-  --screen-font: 'Zen Maru Gothic', 'Zen Kaku Gothic New', sans-serif;
-  --fg: #FFF7EA;
-  --soft: #F3E6CF;
-  --muted: #E3D2BA;
-  --dim: #D2BCA0;
-  --rule: rgba(243, 230, 207, .38);
-  --card-bg: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22200%22%20height%3D%22200%22%3E%3Cfilter%20id%3D%22f%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.75%22%20numOctaves%3D%223%22%20seed%3D%2211%22%2F%3E%3CfeColorMatrix%20values%3D%220%200%200%200%201%20%200%200%200%200%201%20%200%200%200%200%201%20%200%200%200%20.07%200%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%22200%22%20height%3D%22200%22%20filter%3D%22url%28%23f%29%22%2F%3E%3C%2Fsvg%3E") 0 0 / 200px 200px, #1D4631;
-  --card-edge: 0 2px 6px rgba(40, 0, 6, .45);
-}
-#screen { transition: background-color .8s, color .8s; }
-.xmas-knit { position:absolute; inset:0; width:100%; height:100%; }
-/* フェルトの縁のステッチ */
-html[data-season="christmas"][data-season-visible] :is(#normal-down-list, #normal-up-list, #normal-bus-list) > div:not(.empty),
-html[data-season="christmas"][data-season-visible] #normal-delay-list > .operation-group {
-  outline:2px dashed rgba(243, 230, 207, .42); outline-offset:-6px;
-}
+.xmas-snow { position:absolute; inset:0; width:100%; height:100%; }
+.xmas-cap { position:absolute; display:block; overflow:visible; filter:drop-shadow(0 1px 1px rgba(0, 0, 0, .35)); }
 /* 運行情報の「平常運転」の○を、同じ緑のリースにする（△・×はそのまま） */
 html[data-season="christmas"][data-season-visible] .operation-group.is-normal .operation-mark {
   color:transparent; -webkit-text-stroke:0; display:inline-block; width:1.15em; text-align:center;
   background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-14%20-14%2028%2030%22%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%232E8A4E%22%20transform%3D%22rotate%280.0%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%233FA862%22%20transform%3D%22rotate%2822.5%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%2323703D%22%20transform%3D%22rotate%2845.0%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%232E8A4E%22%20transform%3D%22rotate%2867.5%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%233FA862%22%20transform%3D%22rotate%2890.0%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%2323703D%22%20transform%3D%22rotate%28112.5%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%232E8A4E%22%20transform%3D%22rotate%28135.0%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%233FA862%22%20transform%3D%22rotate%28157.5%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%2323703D%22%20transform%3D%22rotate%28180.0%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%232E8A4E%22%20transform%3D%22rotate%28202.5%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%233FA862%22%20transform%3D%22rotate%28225.0%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%2323703D%22%20transform%3D%22rotate%28247.5%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%232E8A4E%22%20transform%3D%22rotate%28270.0%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%233FA862%22%20transform%3D%22rotate%28292.5%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%2323703D%22%20transform%3D%22rotate%28315.0%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%232E8A4E%22%20transform%3D%22rotate%28337.5%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Ccircle%20cx%3D%22-7.45%22%20cy%3D%22-4.30%22%20r%3D%221.7%22%20fill%3D%22%23E0383E%22%2F%3E%3Ccircle%20cx%3D%225.53%22%20cy%3D%22-6.59%22%20r%3D%221.7%22%20fill%3D%22%23E0383E%22%2F%3E%3Ccircle%20cx%3D%225.53%22%20cy%3D%226.59%22%20r%3D%221.7%22%20fill%3D%22%23E0383E%22%2F%3E%3Cpath%20d%3D%22M0%209.2L-5%206.4L-5.2%2011.6Z%20M0%209.2L5%206.4L5.2%2011.6Z%22%20fill%3D%22%23D72E36%22%2F%3E%3Cpath%20d%3D%22M-1%209.6L-3.4%2014.4M1%209.6L3.4%2014.4%22%20stroke%3D%22%23D72E36%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%220%22%20cy%3D%229.2%22%20r%3D%221.7%22%20fill%3D%22%23F04B50%22%2F%3E%3C%2Fsvg%3E") center 46% / 1.2em auto no-repeat;
 }
+/* カード: 地をもみの木の深い緑にわずかに寄せる */
+html[data-season="christmas"][data-season-visible] { --card-bg:#121815; }

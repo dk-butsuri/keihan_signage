@@ -419,4 +419,6 @@ display.html（クライアント）─── iframe の src を切替
 
 装飾を足すときは、そのフォルダに `meta.json` を置き、`theme.js` で `window.signageSeason.define('<名前>', ({screen, back, front, motion, hidden}) => { ...; return 後片付けの関数; })` を呼びます。`motion` が偽のときは動かさず、`hidden()` が真のあいだは描かないようにします（`hidden()` は `data-season-visible` が無いときと、ページが裏に回っているときに真）。transit を作り直せば、controller と管理画面には次の確認（30秒以内）で載ります。
 
+使わなくなった案は `templates/seasons-archive/<名前>/` に置いておきます（配信も一覧もされない。今はクリスマスのニットの案 `christmas-knit`）。使うときは `templates/seasons/` に移して `meta.json` を付けます。
+
 期間の外で見るには、画面の URL に `?season=christmas` を付けます（`/transit/?season=christmas`、`/demo/normal?season=christmas`）。デモのページは今日の日付を見ず、この指定だけを見ます。デモ一覧の「季節の装飾」には `meta.json` のある装飾が自動で並び（`/demo/season-<id>`、通常運転の画面をその季節の最後の日付で出す）、サムネイルは `node tools/build_demo_thumbs.cjs http://<controller>/demo season-<id>` で `docs/demo-thumbs/` に撮って transit を build し直します。確認は `tests/test_season.py`（期間の決め方・一覧・`meta.json`）と `node tests/test_season_display.cjs`（フォルダにある装飾をすべて読み込み、エラーが出ないこと、層に何か描くこと、時報・組み上げ・見合わせ時の画面で印が外れて層とカードの色が元に戻ること、外したときに層・CSS・印が残らないことを確かめます。装飾を足してもこのテストは書き足さなくて構いません）。
