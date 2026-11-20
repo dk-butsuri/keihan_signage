@@ -1,9 +1,20 @@
-.xmas-snow { position:absolute; inset:0; width:100%; height:100%; }
+@import url('https://fonts.googleapis.com/css2?family=Great+Vibes&family=Cormorant+Garamond:wght@500&display=swap');
+.xmas-snow, .xmas-glow { position:absolute; inset:0; width:100%; height:100%; }
 .xmas-cap { position:absolute; display:block; overflow:visible; filter:drop-shadow(0 1px 1px rgba(0, 0, 0, .35)); }
-/* 運行情報の「平常運転」の○を、同じ緑のリースにする（△・×はそのまま） */
-html[data-season="christmas"][data-season-visible] .operation-group.is-normal .operation-mark {
-  color:transparent; -webkit-text-stroke:0; display:inline-block; width:1.15em; text-align:center;
-  background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-14%20-14%2028%2030%22%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%232E8A4E%22%20transform%3D%22rotate%280.0%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%233FA862%22%20transform%3D%22rotate%2822.5%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%2323703D%22%20transform%3D%22rotate%2845.0%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%232E8A4E%22%20transform%3D%22rotate%2867.5%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%233FA862%22%20transform%3D%22rotate%2890.0%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%2323703D%22%20transform%3D%22rotate%28112.5%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%232E8A4E%22%20transform%3D%22rotate%28135.0%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%233FA862%22%20transform%3D%22rotate%28157.5%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%2323703D%22%20transform%3D%22rotate%28180.0%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%232E8A4E%22%20transform%3D%22rotate%28202.5%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%233FA862%22%20transform%3D%22rotate%28225.0%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%2323703D%22%20transform%3D%22rotate%28247.5%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%232E8A4E%22%20transform%3D%22rotate%28270.0%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%233FA862%22%20transform%3D%22rotate%28292.5%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%2323703D%22%20transform%3D%22rotate%28315.0%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Cellipse%20cx%3D%220%22%20cy%3D%22-8.4%22%20rx%3D%222.2%22%20ry%3D%224.1%22%20fill%3D%22%232E8A4E%22%20transform%3D%22rotate%28337.5%29%20rotate%2838%200%20-8.4%29%22%2F%3E%3Ccircle%20cx%3D%22-7.45%22%20cy%3D%22-4.30%22%20r%3D%221.7%22%20fill%3D%22%23E0383E%22%2F%3E%3Ccircle%20cx%3D%225.53%22%20cy%3D%22-6.59%22%20r%3D%221.7%22%20fill%3D%22%23E0383E%22%2F%3E%3Ccircle%20cx%3D%225.53%22%20cy%3D%226.59%22%20r%3D%221.7%22%20fill%3D%22%23E0383E%22%2F%3E%3Cpath%20d%3D%22M0%209.2L-5%206.4L-5.2%2011.6Z%20M0%209.2L5%206.4L5.2%2011.6Z%22%20fill%3D%22%23D72E36%22%2F%3E%3Cpath%20d%3D%22M-1%209.6L-3.4%2014.4M1%209.6L3.4%2014.4%22%20stroke%3D%22%23D72E36%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%220%22%20cy%3D%229.2%22%20r%3D%221.7%22%20fill%3D%22%23F04B50%22%2F%3E%3C%2Fsvg%3E") center 46% / 1.2em auto no-repeat;
+.xmas-drift { position:absolute; left:0; display:block; overflow:visible; }
+/* 吊るしたオーナメントと札 */
+.xmas-hang { position:absolute; top:0; display:flex; align-items:flex-start; gap:30px; }
+.xmas-orn { position:relative; transform-origin:50% 0; }
+.xmas-orn svg { display:block; overflow:visible; }
+.xmas-hang.is-moving .xmas-orn { animation:xmas-sway var(--sway, 5s) ease-in-out infinite; animation-delay:var(--delay, 0s); }
+@keyframes xmas-sway { 0%, 100% { rotate:-2.2deg; } 50% { rotate:2.2deg; } }
+.xmas-label { display:flex; flex-direction:column; gap:2px; align-self:center; color:#E6C77E; line-height:1; white-space:nowrap; margin-left:6px; }
+.xmas-label b { font:400 52px 'Great Vibes', 'Cormorant Garamond', Georgia, serif; letter-spacing:.01em; text-shadow:0 0 18px rgba(230, 199, 126, .25); }
+.xmas-label span { font:500 13px 'Cormorant Garamond', Georgia, serif; letter-spacing:.42em; color:rgba(230, 199, 126, .65); padding-left:6px; font-variant-numeric:lining-nums; }
+/* 地とカード: 深いもみの色に寄せる */
+html[data-season="christmas"][data-season-visible] {
+  --screen-bg: #08110E;
+  --card-bg: #112019;
+  --card-edge: inset 0 1px 0 rgba(255, 255, 255, .04);
 }
-/* カード: 地をもみの木の深い緑にわずかに寄せる */
-html[data-season="christmas"][data-season-visible] { --card-bg:#121815; }
+#screen { transition: background-color .8s, color .8s; }
