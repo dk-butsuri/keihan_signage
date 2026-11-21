@@ -1,0 +1,17 @@
+@import url('https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600&display=swap');
+/* 同志社の紫（ロイヤル・パープル）と白。地は紫を沈めた暗色、カードも紫に寄せる */
+html[data-season="doshisha"][data-season-visible] {
+  --card-bg: #1A1320;
+  --card-edge: inset 0 0 0 1px rgba(196, 168, 224, .10);
+}
+.ds-ground { position:absolute; inset:0; width:100%; height:100%; }
+.ds-box { position:absolute; display:flex; align-items:center; gap:26px; }
+.ds-flag { display:block; }
+.ds-label { display:flex; flex-direction:column; gap:9px; white-space:nowrap; line-height:1; padding-top:6px; }
+.ds-label b { font:600 30px 'Shippori Mincho', 'Yu Mincho', serif; letter-spacing:.14em; color:#F4F0F7; }
+.ds-label span { display:grid; font:500 15px 'Shippori Mincho', 'Yu Mincho', serif; letter-spacing:.14em; color:rgba(214, 196, 232, .7); }
+/* 日付と由来の入れ替わり: 前の文が消えてから次が出る。読み込み直後は落ち着いてからだけフェードさせる */
+.ds-label i { grid-area:1/1; font-style:normal; opacity:0; }
+.ds-label i.is-on { opacity:1; }
+.ds-box.is-ready .ds-label i { transition:opacity .7s; }
+.ds-box.is-ready .ds-label i.is-on { transition:opacity 1s .8s; }
