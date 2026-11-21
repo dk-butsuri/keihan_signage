@@ -14,18 +14,59 @@ window.signageSeason.define('doshisha', ({ screen, back, front, motion, hidden }
   const ground = document.createElement('canvas');
   ground.className = 'ds-ground';
   back.append(ground);
-  // 布のたるみ: 光と陰の帯を2枚重ね、向きと周期と速さを変えて行き来させる。重なり具合で波打って見える。
-  // 描き直さずブラウザの合成で動かすので、地全体が動いても滑らか
-  const folds = document.createElement('div');
-  folds.className = 'ds-folds';
-  folds.innerHTML = '<i class="ds-fold"></i><i class="ds-fold"></i>';
-  back.append(folds);
-  const drifting = motion ? [...folds.children].map((fold, i) => fold.animate(
-    [{ transform: 'translateX(0)' }, { transform: `translateX(${i ? -980 : 640}px)` }],
-    { duration: i ? 47000 : 31000, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' })) : [];
+  // シルクの布地: 波打つ布の高さを関数で決め、その傾きに光を当てて照り（つや）を計算する。
+  // 画面の1/4の解像度で描いて引き伸ばす（シルクは表面が滑らかなので粗く描いても見た目が変わらず、負荷が小さい）。
+  // WebGL が使えない端末では、下の静止した地だけを出す
+  const silk = document.createElement('canvas');
+  silk.className = 'ds-silk';
+  const gl = silk.getContext('webgl', { antialias: false, premultipliedAlpha: false });
+  let sheen = null, silk_t = 0;
+  if (gl) {
+    const compile = (type, source) => { const sh = gl.createShader(type); gl.shaderSource(sh, source); gl.compileShader(sh); return sh; };
+    const program = gl.createProgram();
+    gl.attachShader(program, compile(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'));
+    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, `precision mediump float;
+uniform vec2 res;uniform float t;
+float h(vec2 q){
+  return .50*sin(q.x*1.25+q.y*.30+t*.21)
+        +.32*sin(q.x*2.05-q.y*.55-t*.29+1.7)
+        +.16*sin(q.x*3.40+q.y*1.05+t*.37+4.1)
+        +.10*sin(q.x*.70-q.y*1.60+t*.17+2.3);
+}
+void main(){
+  vec2 uv=gl_FragCoord.xy/res;
+  vec2 q=vec2(uv.x*res.x/res.y,uv.y)*3.2;
+  float e=.01,c=h(q);
+  vec3 n=normalize(vec3(-(h(q+vec2(e,0.))-c)/e*.55,-(h(q+vec2(0.,e))-c)/e*.55,1.));
+  vec3 l=normalize(vec3(-.45,.65,.6)),hv=normalize(l+vec3(0.,0.,1.));
+  float d=clamp(dot(n,l),0.,1.),sp=max(dot(n,hv),0.);
+  vec3 base=vec3(.17,.015,.22)*(.30+.85*d);
+  vec3 sheen=vec3(.78,.55,.95)*(pow(sp,14.)*.20+pow(sp,70.)*.30);
+  vec3 col=base+sheen;
+  float v=smoothstep(1.15,.35,length(uv-vec2(.5,.55)));
+  gl_FragColor=vec4(col*(.55+.45*v),1.);
+}`));
+    gl.linkProgram(program);
+    if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      gl.useProgram(program);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      const at = gl.getAttribLocation(program, 'p');
+      gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+      const res = gl.getUniformLocation(program, 'res'), time = gl.getUniformLocation(program, 't');
+      sheen = t => { gl.viewport(0, 0, silk.width, silk.height); gl.uniform2f(res, silk.width, silk.height); gl.uniform1f(time, t); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+    }
+  }
+  if (sheen) back.append(silk);
+  // 織り目: ごく細い斜めの筋を、照りの上に薄く重ねる
+  const weave = document.createElement('div');
+  weave.className = 'ds-weave';
+  back.append(weave);
   function paint() {
     const w = screen.clientWidth, h = screen.clientHeight;
     ground.width = w; ground.height = h;
+    silk.width = Math.ceil(w / 4); silk.height = Math.ceil(h / 4);
+    if (sheen) sheen(silk_t);
     const c = ground.getContext('2d'), r = random(1875);
     c.fillStyle = '#120B16'; c.fillRect(0, 0, w, h);
     c.lineWidth = 1;
@@ -87,7 +128,7 @@ window.signageSeason.define('doshisha', ({ screen, back, front, motion, hidden }
       const dy = wave(x), slope = (wave(x + 1) - dy) * 2;
       fc.drawImage(flat, x * dpr, 0, dpr, H * dpr, X0 + x, Y0 + dy, 1.4, H);
       const light = Math.max(-1, Math.min(1, slope * 1.1));
-      fc.fillStyle = light > 0 ? `rgba(255,236,255,${(light * .2).toFixed(3)})` : `rgba(0,0,0,${(-light * .3).toFixed(3)})`;
+      fc.fillStyle = light > 0 ? `rgba(240,215,255,${(light * .34).toFixed(3)})` : `rgba(0,0,0,${(-light * .3).toFixed(3)})`;
       fc.fillRect(X0 + x, Y0 + dy, 1.4, H);
     }
   }
@@ -137,10 +178,11 @@ window.signageSeason.define('doshisha', ({ screen, back, front, motion, hidden }
     const g = s - gust < GUST_SECONDS ? Math.sin(Math.PI * (s - gust) / GUST_SECONDS) : 0;
     phase += dt * (2.2 + 1.6 * g);
     draw(phase, 3.6 + 7 * g);
+    if (sheen) { silk_t += dt; sheen(silk_t); }
     const on = s >= SAY_FIRST && (s - SAY_FIRST) % SAY_EVERY < SAY_SECONDS;
     if (on !== saying) { saying = on; says[0].classList.toggle('is-on', !on); says[1].classList.toggle('is-on', on); }
   }
   if (motion) frame = requestAnimationFrame(tick);
 
-  return () => { drifting.forEach(a => a.cancel()); cancelAnimationFrame(frame); clearInterval(timer); clearTimeout(ready); observer.disconnect(); };
+  return () => { cancelAnimationFrame(frame); clearInterval(timer); clearTimeout(ready); observer.disconnect(); };
 });
