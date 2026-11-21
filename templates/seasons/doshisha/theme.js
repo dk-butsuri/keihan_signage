@@ -1,5 +1,5 @@
-// 同志社創立記念日（1875年11月29日）: 昼の同志社香里の構内（青空、流れる雲、茶色のタイルの校舎）。見出しの空きに社旗（紫の地に白抜きの徽章）を立て、「同志社 創立○年」を添える。
-// 雲はいつもゆっくり流れ、旗ははためいている。ときどき風が強まって、旗が大きくなびく。
+// 同志社創立記念日（1875年11月29日）: 同志社の紫と白。見出しの空きに社旗（紫の地に白抜きの徽章）を立て、「同志社 創立○年」を添える。
+// 地は布のように、ゆっくり大きく波打っている。旗もいつもはためいていて、ときどき風が強まって大きくなびく。
 // ずっと見ている人への仕掛け: 数分に一度、日付の行がしばらく「1875年11月29日　同志社英学校 開校」に入れ替わる。
 window.signageSeason.define('doshisha', ({ screen, back, front, motion, hidden }) => {
   const GUST_FIRST = 12, GUST_EVERY = [20, 40], GUST_SECONDS = 4.5;
@@ -10,119 +10,35 @@ window.signageSeason.define('doshisha', ({ screen, back, front, motion, hidden }
     return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
   }
 
-  // 地: 昼の同志社香里。青空、ゆっくり流れる雲、茶色のタイル張りの校舎と木立、グラウンド
-  const sky = document.createElement('canvas'), clouds = document.createElement('div'), campus = document.createElement('canvas');
-  sky.className = 'ds-sky'; clouds.className = 'ds-clouds'; campus.className = 'ds-campus';
-  back.append(sky, clouds, campus);
-  let drifting = [];
-  function cloud(r, cw, ch) {
-    const c = document.createElement('canvas');
-    c.width = cw; c.height = ch;
-    const g = c.getContext('2d'), puffs = 16;
-    for (let pass = 0; pass < 2; pass++) {
-      for (let i = 0; i < puffs; i++) {
-        const u = i / (puffs - 1), x = cw * (.12 + .76 * u) + (r() - .5) * cw * .05;
-        const rad = ch * (.16 + .2 * Math.sin(Math.PI * u) + r() * .06), y = ch * .66 - rad * (.45 + r() * .1);
-        const f = g.createRadialGradient(x - rad * .25, y - rad * .35, rad * .1, x, y, rad);
-        if (pass) { f.addColorStop(0, 'rgba(255,255,255,1)'); f.addColorStop(.75, 'rgba(250,252,255,.95)'); f.addColorStop(1, 'rgba(250,252,255,0)'); }
-        else { f.addColorStop(0, 'rgba(200,214,230,.9)'); f.addColorStop(1, 'rgba(200,214,230,0)'); }
-        g.fillStyle = f; g.beginPath(); g.arc(x, y + (pass ? 0 : rad * .18), rad, 0, 6.2832); g.fill();
-      }
-    }
-    return c;
-  }
+  // 地: 紫を沈めた暗色に、綾織りのごく細い斜めの筋。旗のあたりだけ紫がにじむ
+  const ground = document.createElement('canvas');
+  ground.className = 'ds-ground';
+  back.append(ground);
+  // 布のたるみ: 光と陰の帯を2枚重ね、向きと周期と速さを変えて行き来させる。重なり具合で波打って見える。
+  // 描き直さずブラウザの合成で動かすので、地全体が動いても滑らか
+  const folds = document.createElement('div');
+  folds.className = 'ds-folds';
+  folds.innerHTML = '<i class="ds-fold"></i><i class="ds-fold"></i>';
+  back.append(folds);
+  const drifting = motion ? [...folds.children].map((fold, i) => fold.animate(
+    [{ transform: 'translateX(0)' }, { transform: `translateX(${i ? -980 : 640}px)` }],
+    { duration: i ? 47000 : 31000, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' })) : [];
   function paint() {
-    const w = screen.clientWidth, h = screen.clientHeight, horizon = h * .62;
-    sky.width = w; sky.height = h; campus.width = w; campus.height = h;
-    let c = sky.getContext('2d');
-    const air = c.createLinearGradient(0, 0, 0, horizon);
-    air.addColorStop(0, '#5FA2D6'); air.addColorStop(.6, '#9CCBEA'); air.addColorStop(1, '#D8ECF6');
-    c.fillStyle = air; c.fillRect(0, 0, w, h);
-    const sun = c.createRadialGradient(w * .08, -h * .05, 0, w * .08, -h * .05, h * .6);
-    sun.addColorStop(0, 'rgba(255,250,230,.55)'); sun.addColorStop(1, 'rgba(255,250,230,0)');
-    c.fillStyle = sun; c.fillRect(0, 0, w, h);
-
-    // 雲: 高いところほど大きく速く。ブラウザの合成で動かすので、描き直さずに滑らかに流れる
-    drifting.forEach(a => a.cancel()); drifting = []; clouds.textContent = '';
-    const r = random(1951);
-    for (let i = 0; i < 8; i++) {
-      const depth = i / 7, cw = Math.round(420 - 220 * depth + r() * 80), ch = Math.round(cw * .42);
-      const el = cloud(r, cw, ch);
-      el.className = 'ds-cloud';
-      el.style.top = `${Math.round(10 + depth * horizon * .5 + r() * 30)}px`;
-      el.style.opacity = (.95 - depth * .3).toFixed(2);
-      clouds.append(el);
-      const speed = 9 - depth * 5, duration = (w + cw) / speed * 1000, start = r();
-      if (motion) drifting.push(el.animate([{ transform: `translateX(${-cw}px)` }, { transform: `translateX(${w}px)` }], { duration, iterations: Infinity, delay: -start * duration }));
-      else el.style.transform = `translateX(${(start * (w + cw) - cw).toFixed(0)}px)`;
+    const w = screen.clientWidth, h = screen.clientHeight;
+    ground.width = w; ground.height = h;
+    const c = ground.getContext('2d'), r = random(1875);
+    c.fillStyle = '#120B16'; c.fillRect(0, 0, w, h);
+    c.lineWidth = 1;
+    for (let x = -h; x < w; x += 4) {
+      c.strokeStyle = `rgba(200,170,230,${.012 + r() * .018})`;
+      c.beginPath(); c.moveTo(x, 0); c.lineTo(x + h, h); c.stroke();
     }
-
-    c = campus.getContext('2d');
-    const tone = (x, y, bw, bh, base, far) => {
-      const f = c.createLinearGradient(x, 0, x + bw, 0);
-      f.addColorStop(0, base[0]); f.addColorStop(1, base[1]);
-      c.fillStyle = f; c.fillRect(x, y, bw, bh);
-      // タイルの横目地
-      c.fillStyle = far ? 'rgba(255,255,255,.04)' : 'rgba(60,36,24,.10)';
-      for (let ty = y + 4; ty < y + bh; ty += 4) c.fillRect(x, ty, bw, 1);
-    };
-    const block = (x, floors, bw, far) => {
-      const fh = far ? 24 : 34, bh = floors * fh + 16, y = horizon - bh;
-      tone(x, y, bw, bh, far ? ['#CDB8A8', '#BCA697'] : ['#B98D74', '#9C7259'], far);
-      c.fillStyle = far ? '#D8C6B8' : '#D9C2AE'; c.fillRect(x - 3, y - 6, bw + 6, 8);
-      const ww = far ? 16 : 24, gap = far ? 10 : 14;
-      for (let f = 0; f < floors; f++) {
-        const wy = y + 14 + f * fh;
-        for (let wx = x + 12; wx + ww < x + bw - 8; wx += ww + gap) {
-          const glass = c.createLinearGradient(0, wy, 0, wy + fh * .55);
-          glass.addColorStop(0, far ? '#B9D4E6' : '#A9CBE3'); glass.addColorStop(1, far ? '#8FB0C8' : '#5E84A2');
-          c.fillStyle = '#EEE6DC'; c.fillRect(wx - 2, wy - 2, ww + 4, fh * .55 + 4);
-          c.fillStyle = glass; c.fillRect(wx, wy, ww, fh * .55);
-          c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(wx, wy, ww * .45, 2);
-        }
-      }
-      // 階段室のガラスの縦長窓
-      if (!far) {
-        const sx = x + bw * .62;
-        c.fillStyle = '#E6DDD2'; c.fillRect(sx - 4, y - 18, 34, bh + 18);
-        const g = c.createLinearGradient(sx, 0, sx + 26, 0);
-        g.addColorStop(0, '#9EC2DC'); g.addColorStop(1, '#6E92AE');
-        c.fillStyle = g; c.fillRect(sx, y - 12, 26, bh + 6);
-      }
-    };
-    const rr = random(75);
-    for (let x = -40; x < w; x += 260 + rr() * 120) block(x, 4 + Math.floor(rr() * 3), 200 + rr() * 90, true);
-    c.fillStyle = 'rgba(214,234,246,.45)'; c.fillRect(0, 0, w, horizon);
-    for (let x = -60; x < w; x += 420 + rr() * 160) block(x, 4 + Math.floor(rr() * 2), 300 + rr() * 120, false);
-    // 木立
-    for (let x = -20; x < w + 20; x += 40 + rr() * 90) {
-      if (rr() < .25) continue;
-      const tall = rr(), s = 18 + tall * 34, top = horizon - 20 - tall * 70;
-      c.fillStyle = '#5A4636'; c.fillRect(x - 2, top + s * .6, 4, horizon - top - s * .6 + 4);
-      for (let k = 0; k < 9; k++) {
-        const px = x + (rr() - .5) * s * 1.3, py = top + rr() * s * 1.1, pr = s * (.28 + rr() * .3);
-        const leaf = c.createRadialGradient(px - pr * .35, py - pr * .45, pr * .1, px, py, pr);
-        leaf.addColorStop(0, '#86A86A'); leaf.addColorStop(.65, '#5B8048'); leaf.addColorStop(1, 'rgba(62,92,52,.9)');
-        c.fillStyle = leaf; c.beginPath(); c.arc(px, py, pr, 0, 6.2832); c.fill();
-      }
-    }
-    // 生け垣
-    for (let x = -10; x < w + 10; x += 14) {
-      const pr = 10 + rr() * 6, leaf = c.createRadialGradient(x - 3, horizon - 6, 1, x, horizon - 2, pr);
-      leaf.addColorStop(0, '#7C9E60'); leaf.addColorStop(1, '#46693A');
-      c.fillStyle = leaf; c.beginPath(); c.arc(x, horizon - 2, pr, Math.PI, 0); c.fill();
-    }
-    // 遠くほど空気で白む: 校舎と木立全体に薄く空の色をかける
-    c.fillStyle = 'rgba(214,232,244,.22)'; c.fillRect(0, 0, w, horizon);
-    // グラウンド
-    c.fillStyle = '#5E8A45'; c.fillRect(0, horizon, w, 10);
-    const field = c.createLinearGradient(0, horizon + 10, 0, h);
-    field.addColorStop(0, '#D9C6A6'); field.addColorStop(1, '#C7AF8C');
-    c.fillStyle = field; c.fillRect(0, horizon + 10, w, h - horizon - 10);
-    for (let i = 0; i < w * (h - horizon) / 90; i++) {
-      c.fillStyle = rr() < .5 ? 'rgba(255,255,255,.12)' : 'rgba(90,70,40,.10)';
-      c.fillRect(rr() * w, horizon + 10 + rr() * (h - horizon), 1.5, 1.5);
-    }
+    const glow = c.createRadialGradient(w * .3, h * .02, 0, w * .3, h * .02, h * .8);
+    glow.addColorStop(0, 'rgba(120,40,160,.20)'); glow.addColorStop(1, 'rgba(120,40,160,0)');
+    c.fillStyle = glow; c.fillRect(0, 0, w, h);
+    const shade = c.createRadialGradient(w / 2, h / 2, h * .45, w / 2, h / 2, w * .75);
+    shade.addColorStop(0, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(0,0,0,.5)');
+    c.fillStyle = shade; c.fillRect(0, 0, w, h);
   }
 
   // 社旗。平らな旗を一度描いておき、縦に細く切って波の高さにずらして貼る
