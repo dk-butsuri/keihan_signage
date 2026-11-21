@@ -1,0 +1,24 @@
+@import url('https://fonts.googleapis.com/css2?family=Zen+Antique&display=swap');
+/* 玄関の焼杉の板壁。カードは墨色に、檜の色の細線をかすかに */
+html[data-season="setsubun"][data-season-visible] {
+  --card-bg: #161413;
+  --card-edge: inset 0 0 0 1px rgba(226, 204, 160, .10);
+}
+.sb-wall { position:absolute; inset:0; width:100%; height:100%; }
+.sb-box { position:absolute; display:flex; align-items:flex-end; gap:22px; }
+.sb-masu { display:block; overflow:visible; }
+.sb-brand { font-family:'Zen Antique', 'Yu Mincho', serif; font-size:25px; fill:#5B3518; opacity:.82; }
+.sb-hang { position:relative; width:84px; height:100px; transform-origin:42px 6px; perspective:360px; }
+.sb-hang > svg { position:absolute; inset:0; overflow:visible; }
+.sb-face { position:absolute; inset:0; transform-origin:42px 58px; transform-style:preserve-3d; transition:transform 1.3s cubic-bezier(.45, 0, .2, 1); }
+.sb-face > svg { position:absolute; inset:0; overflow:visible; backface-visibility:hidden; }
+.sb-face > svg + svg { transform:rotateY(180deg); }
+.sb-box.is-fuku .sb-face { transform:rotateY(180deg); }
+.sb-bean { position:absolute; left:0; top:0; width:10px; height:9px; margin:-4.5px 0 0 -5px; visibility:hidden; overflow:visible; }
+.sb-label { display:flex; flex-direction:column; gap:8px; padding-bottom:12px; white-space:nowrap; line-height:1; }
+.sb-label b { font:400 32px 'Zen Antique', 'Yu Mincho', serif; color:#E9DCC0; letter-spacing:.08em; }
+.sb-label b i { font-style:normal; transition:color 1.2s, opacity 1.2s; }
+.sb-label b i + i { margin-left:.7em; }
+.sb-box.is-fuku .sb-label b i:first-child { opacity:.35; }
+.sb-box.is-fuku .sb-label b i + i { color:#E2B85A; }
+.sb-label span { font:400 14px 'Zen Antique', 'Yu Mincho', serif; letter-spacing:.22em; color:rgba(233, 220, 192, .58); padding-left:2px; }
