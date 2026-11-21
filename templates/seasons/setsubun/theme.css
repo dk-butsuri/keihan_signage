@@ -15,10 +15,5 @@ html[data-season="setsubun"][data-season-visible] {
 .sb-face > svg + svg { transform:rotateY(180deg); }
 .sb-box.is-fuku .sb-face { transform:rotateY(180deg); }
 .sb-bean { position:absolute; left:0; top:0; width:10px; height:9px; margin:-4.5px 0 0 -5px; visibility:hidden; overflow:visible; }
-.sb-label { display:flex; flex-direction:column; gap:8px; padding-bottom:12px; white-space:nowrap; line-height:1; }
-.sb-label b { font:400 32px 'Zen Antique', 'Yu Mincho', serif; color:#E9DCC0; letter-spacing:.08em; }
-.sb-label b i { font-style:normal; transition:color 1.2s, opacity 1.2s; }
-.sb-label b i + i { margin-left:.7em; }
-.sb-box.is-fuku .sb-label b i:first-child { opacity:.35; }
-.sb-box.is-fuku .sb-label b i + i { color:#E2B85A; }
-.sb-label span { font:400 14px 'Zen Antique', 'Yu Mincho', serif; letter-spacing:.22em; color:rgba(233, 220, 192, .58); padding-left:2px; }
+.sb-label { padding-bottom:22px; white-space:nowrap; line-height:1; }
+.sb-label span { font:400 18px 'Zen Antique', 'Yu Mincho', serif; letter-spacing:.2em; color:rgba(233, 220, 192, .72); }

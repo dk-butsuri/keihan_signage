@@ -1,6 +1,6 @@
-// 節分: 玄関の焼杉の板壁。見出しの空きに、檜の枡に盛った福豆と、釘に掛けた赤鬼のお面を置き、筆の「鬼は外　福は内」を添える。
+// 節分: 玄関の焼杉の板壁。見出しの空きに、檜の枡に盛った福豆と、釘に掛けた赤鬼のお面を置き、節分の日付を小さく添える。
 // お面は釘を支点にいつもかすかに揺れている。ときどき枡から豆がひと粒飛んでお面に当たり、お面が揺れて、豆は枡に戻る。
-// ずっと見ている人への仕掛け: 数分に一度、お面がくるりと裏返ってお多福になり、札の「福は内」が金に変わる。しばらくして鬼に戻る。
+// ずっと見ている人への仕掛け: 数分に一度、お面がくるりと裏返ってお多福になり、しばらくして鬼に戻る。
 window.signageSeason.define('setsubun', ({ screen, back, front, motion, hidden }) => {
   const THROW_FIRST = 10, THROW_EVERY = [25, 45];
   const FLIP_FIRST = 150, FLIP_EVERY = 270, FLIP_SECONDS = 10;
@@ -129,7 +129,7 @@ window.signageSeason.define('setsubun', ({ screen, back, front, motion, hidden }
     + '</svg>'
     + '</div></div>'
     + '<svg class="sb-bean" viewBox="-5 -4.5 10 9"><ellipse rx="4.3" ry="3.7" fill="url(#sb-bean)" stroke="#8A6030" stroke-width=".35"/><ellipse cx="-1.4" cy="-1.3" rx="1.5" ry=".8" fill="#FFF6E0" opacity=".38"/></svg>'
-    + '<div class="sb-label"><b><i>鬼は外</i><i>福は内</i></b><span class="sb-day"></span></div>';
+    + '<div class="sb-label"><span class="sb-day"></span></div>';
   front.append(box);
   const masu = box.querySelector('.sb-masu'), hang = box.querySelector('.sb-hang'), flying = box.querySelector('.sb-bean');
   const seated = masu.querySelector(`[data-bean="${top}"]`);
