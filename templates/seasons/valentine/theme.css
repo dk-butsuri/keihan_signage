@@ -21,3 +21,12 @@ html[data-season="valentine"][data-season-visible] {
   --card-bg: #1B1613;
   --card-edge: inset 0 0 0 1px rgba(201, 162, 94, .22);
 }
+/* 札の言葉の入れ替わり: 前の言葉が消えてから次が出る（重なると読めない） */
+.vl-label b { display:grid; }
+.vl-say { grid-area:1/1; font-style:inherit; opacity:0; transition:opacity .7s; }
+.vl-say.is-on { opacity:1; transition:opacity 1s .8s; }
+/* 照り返しが、ショコラごとに少しずつずれてゆっくり移ろう */
+.vl-box.is-moving .vl-gloss { animation:vl-gloss 7s ease-in-out infinite; }
+.vl-box.is-moving g:nth-of-type(2n) .vl-gloss { animation-delay:-2.3s; }
+.vl-box.is-moving g:nth-of-type(3n) .vl-gloss { animation-delay:-4.6s; }
+@keyframes vl-gloss { 0%, 100% { opacity:.12; translate:-1.5px -.5px; } 50% { opacity:.42; translate:1.5px .5px; } }

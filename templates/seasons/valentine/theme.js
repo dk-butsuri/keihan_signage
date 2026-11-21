@@ -1,15 +1,17 @@
 // バレンタイン: 見出しの空いたところに、金の紙カップに入ったボンボンショコラを箱のように並べ、金の欧文の札を添える。
-// カードはココア色の地と金の細線。ときどき、並んだショコラの上を光が左から右へ流れる。
+// カードはココア色の地と金の細線。ショコラの照り返しはゆっくり移ろい、ときどき並んだショコラの上を光が左から右へ流れる。
+// ずっと見ている人への仕掛け: 数分に一度、札の「Saint Valentine's Day」がしばらく「Be my Valentine」に入れ替わる。
 window.signageSeason.define('valentine', ({ screen, back, front, motion, hidden }) => {
   const NS = 'http://www.w3.org/2000/svg';
   const SHEEN_FIRST = 6, SHEEN_EVERY = 40, SHEEN_SECONDS = 2.4, STEP = 70;
+  const SAY_FIRST = 120, SAY_EVERY = 240, SAY_SECONDS = 8;
 
   const glow = document.createElement('div');
   glow.className = 'vl-bg';
   back.append(glow);
 
   const box = document.createElement('div');
-  box.className = 'vl-box';
+  box.className = 'vl-box' + (motion ? ' is-moving' : '');
   const cup = '<path class="vl-cup" d="M-21 4 L21 4 L17 21 Q0 25 -17 21Z"/>'
     + '<path class="vl-pleat" d="M-15 6l2 15M-8 6l1 17M0 6v18M8 6l-1 17M15 6l-2 15"/>';
   const gloss = (x, y, rx, ry) => `<ellipse class="vl-gloss" cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(-25 ${x} ${y})"/>`;
@@ -44,9 +46,17 @@ window.signageSeason.define('valentine', ({ screen, back, front, motion, hidden 
     + pieces.map((p, i) => `<g transform="translate(${STEP * i + STEP / 2} 0) scale(1.25)">${p}</g>`).join('')
     + '<rect class="vl-sheen" clip-path="url(#vl-clip)" x="-60" y="-30" width="60" height="76" fill="url(#vl-sheen)"/>'
     + '</svg>'
-    + "<div class=\"vl-label\"><b>Saint Valentine's Day</b><span>FEBRUARY 14</span></div>";
+    + "<div class=\"vl-label\"><b><i class=\"vl-say is-on\">Saint Valentine's Day</i><i class=\"vl-say\">Be my Valentine</i></b><span class=\"vl-day\"></span></div>";
   front.append(box);
-  const sheen = box.querySelector('.vl-sheen');
+  const sheen = box.querySelector('.vl-sheen'), says = box.querySelectorAll('.vl-say');
+  // 札の下の小さな文言は、画面の日付に合わせる（期間は管理画面で変えられるので、2/14 以外にも出る）
+  const day = box.querySelector('.vl-day');
+  function dayLabel() {
+    const now = new Date(typeof displayTime === 'function' ? displayTime() : Date.now());
+    const left = now.getMonth() === 1 ? 14 - now.getDate() : -1;
+    day.textContent = left === 1 ? 'FEBRUARY 14 · TOMORROW' : left > 1 ? `FEBRUARY 14 · IN ${left} DAYS` : 'FEBRUARY 14';
+  }
+  dayLabel();
 
   function place() {
     const header = screen.querySelector('header'), name = screen.querySelector('#station-name');
@@ -59,16 +69,23 @@ window.signageSeason.define('valentine', ({ screen, back, front, motion, hidden 
   }
   const observer = new ResizeObserver(place);
   observer.observe(screen);
-  const timer = setInterval(place, 5000);
+  const timer = setInterval(() => { place(); dayLabel(); }, 5000);
   place();
 
-  let frame = 0, started = 0, skip = false;
+  let frame = 0, skip = false, last = 0, shown = 0, away = 0, saying = false;
   function tick(now) {
     frame = requestAnimationFrame(tick);
     skip = !skip;
-    if (skip || hidden()) return;
-    started = started || now;
-    const s = (now - started) / 1000, phase = ((s - SHEEN_FIRST) % SHEEN_EVERY + SHEEN_EVERY) % SHEEN_EVERY;
+    if (skip) return;
+    const dt = Math.min(.1, (now - (last || now)) / 1000);
+    last = now;
+    // 時報などで少し隠れただけなら続きから、3秒より長く隠れたら最初から
+    if (hidden()) { away += dt; if (away > 3) shown = 0; return; }
+    away = 0; shown += dt;
+    const s = shown;
+    const on = s >= SAY_FIRST && (s - SAY_FIRST) % SAY_EVERY < SAY_SECONDS;
+    if (on !== saying) { saying = on; says[0].classList.toggle('is-on', !on); says[1].classList.toggle('is-on', on); }
+    const phase = ((s - SHEEN_FIRST) % SHEEN_EVERY + SHEEN_EVERY) % SHEEN_EVERY;
     const f = s >= SHEEN_FIRST && phase < SHEEN_SECONDS ? phase / SHEEN_SECONDS : -1;
     sheen.setAttribute('x', f < 0 ? -60 : -60 + (STEP * pieces.length + 60) * f);
   }
