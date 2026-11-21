@@ -2,7 +2,11 @@
 // 地・文字色・書体は theme.css の変数で変える（見せてよいときだけ）。和紙は一度描くだけで動かさない。
 // ずっと見ている人への仕掛け: 数分に一度、右上の金砂子の一部が離れて見出しの空きに集まり、
 // 富士山と初日の出、その年の西暦（「謹賀新年」を添える）を交互にかたどってから、元の場所へ散って戻る。
+// 少し見ていると気付く動き: 切箔が1枚ずつきらっと光る、水引の上を金の光が通る。
 window.signageSeason.define('shogatsu', ({ screen, back, front, motion, hidden }) => {
+  const MID_EVERY = { leaf: [6, 12], shine: [18, 30] };
+  const between = ([a, b]) => a + Math.random() * (b - a);
+  let leaves = [];
   const canvas = document.createElement('canvas');
   canvas.className = 'ny-paper';
   back.append(canvas);
@@ -18,6 +22,7 @@ window.signageSeason.define('shogatsu', ({ screen, back, front, motion, hidden }
     const w = screen.clientWidth, h = screen.clientHeight;
     canvas.width = w; canvas.height = h;
     const c = canvas.getContext('2d'), r = random(2027);
+    leaves = [];
     c.fillStyle = '#F2ECDF'; c.fillRect(0, 0, w, h);
     // 紙のむら
     for (let i = 0; i < 40; i++) {
@@ -48,6 +53,7 @@ window.signageSeason.define('shogatsu', ({ screen, back, front, motion, hidden }
         if (big > .988) {
           // 切箔: 不ぞろいな四角
           const s = 2 + r() * 4.5, a = r() * Math.PI;
+          if (y > 4 && y < h - 4 && x > 4 && x < w - 4) leaves.push({ x, y, s });
           c.fillStyle = gold(x, y, s); c.globalAlpha = .6 + r() * .3;
           c.beginPath();
           for (let k = 0; k < 4; k++) {
@@ -92,7 +98,11 @@ window.signageSeason.define('shogatsu', ({ screen, back, front, motion, hidden }
       return `<path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round"/>`
         + `<path d="M0 ${y}H${width}" fill="none" stroke="rgba(255,255,255,.35)" stroke-width=".6" stroke-dasharray="2 4" transform="translate(${phase * 2} ${-.6})"/>`;
     };
-    return twist(-2.6, '#C2352B', 0) + twist(0, '#C9A24A', 1) + twist(2.6, '#FFFDF8', 2) + `<path d="M0 3.9H${width}" stroke="rgba(120,95,60,.35)" stroke-width=".6"/>`;
+    const body = twist(-2.6, '#C2352B', 0) + twist(0, '#C9A24A', 1) + twist(2.6, '#FFFDF8', 2);
+    return body + `<path d="M0 3.9H${width}" stroke="rgba(120,95,60,.35)" stroke-width=".6"/>`
+      + `<defs><linearGradient id="ny-shine-g"><stop offset="0" stop-color="#E2A93A" stop-opacity="0"/><stop offset=".3" stop-color="#E9B54A" stop-opacity=".9"/><stop offset=".5" stop-color="#FFF0BE" stop-opacity="1"/><stop offset=".7" stop-color="#E9B54A" stop-opacity=".9"/><stop offset="1" stop-color="#E2A93A" stop-opacity="0"/></linearGradient>`
+      + `<mask id="ny-cord-mask" maskUnits="userSpaceOnUse" x="0" y="-5" width="${width}" height="10"><g style="filter:brightness(0) invert(1)">${body}</g></mask></defs>`
+      + `<rect class="ny-shine" x="-260" y="-5" width="150" height="10" fill="url(#ny-shine-g)" mask="url(#ny-cord-mask)"/>`;
   }
   function placeCord() {
     const header = screen.querySelector('header'), box = header && header.getBoundingClientRect();
@@ -203,6 +213,50 @@ window.signageSeason.define('shogatsu', ({ screen, back, front, motion, hidden }
     c.globalAlpha = 1;
   }
 
+  // 少し見ていると気付く動き（数秒〜数十秒に一度、1つだけ起きる）
+  const glint = document.createElement('canvas');
+  glint.className = 'ny-paper';
+  front.append(glint);
+  let leafIn = between(MID_EVERY.leaf) * .3, sparks = [], shineIn = between(MID_EVERY.shine) * .3, shineAt = -1;
+  function mid(dt) {
+    const g = glint.getContext('2d');
+    if (glint.width !== dust.width) { glint.width = dust.width; glint.height = dust.height; }
+    // 切箔が1枚ずつ、ときどききらっと光る
+    {
+      if ((leafIn -= dt) <= 0 && leaves.length) {
+        leafIn = between(MID_EVERY.leaf);
+        const leaf = leaves[Math.floor(Math.random() * leaves.length)];
+        sparks.push({ ...leaf, life: 0, dur: 1.4, turn: Math.random() * .6 });
+      }
+      g.clearRect(0, 0, glint.width, glint.height);
+      sparks = sparks.filter(s => (s.life += dt) < s.dur);
+      for (const s of sparks) {
+        const p = s.life / s.dur, k = Math.sin(Math.PI * p), size = (7 + s.s * 1.6) * k;
+        g.save(); g.translate(s.x, s.y); g.rotate(s.turn + p * .5);
+        const halo = g.createRadialGradient(0, 0, 0, 0, 0, size * 1.4);
+        // 生成りの紙の上では白い光は見えないので、金の縁と金の暈で光らせる
+        halo.addColorStop(0, `rgba(226,176,64,${(.55 * k).toFixed(3)})`); halo.addColorStop(1, 'rgba(226,176,64,0)');
+        g.fillStyle = halo; g.beginPath(); g.arc(0, 0, size * 1.4, 0, 6.2832); g.fill();
+        const spark = z => { g.beginPath(); g.moveTo(0, -z); g.quadraticCurveTo(z * .12, -z * .12, z, 0); g.quadraticCurveTo(z * .12, z * .12, 0, z);
+          g.quadraticCurveTo(-z * .12, z * .12, -z, 0); g.quadraticCurveTo(-z * .12, -z * .12, 0, -z); g.fill(); };
+        g.fillStyle = `rgba(196,140,38,${k.toFixed(3)})`; spark(size);
+        g.fillStyle = `rgba(255,250,228,${k.toFixed(3)})`; spark(size * .8);
+        g.restore();
+      }
+    }
+    // 水引の上を金の光が通る
+    {
+      const rect = cord.querySelector('.ny-shine'), width = Number(cord.dataset.width) || 0;
+      if (!rect || !width) return;
+      if (shineAt < 0 && (shineIn -= dt) <= 0) shineAt = 0;
+      if (shineAt >= 0) {
+        shineAt += dt;
+        const p = shineAt / 2.6, e = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+        rect.setAttribute('x', (-260 + (width + 280) * e).toFixed(1));
+        if (p >= 1) { shineAt = -1; shineIn = between(MID_EVERY.shine); rect.setAttribute('x', -260); }
+      }
+    }
+  }
   function layout() { paper(); place(); homes(); resting = false; dream(0); }
   const observer = new ResizeObserver(layout);
   observer.observe(screen);
@@ -218,6 +272,7 @@ window.signageSeason.define('shogatsu', ({ screen, back, front, motion, hidden }
     if (hidden()) return;
     shown += dt;
     dream(shown);
+    mid(dt);
   }
   if (motion) frame = requestAnimationFrame(tick);
   return () => { cancelAnimationFrame(frame); clearInterval(timer); observer.disconnect(); };

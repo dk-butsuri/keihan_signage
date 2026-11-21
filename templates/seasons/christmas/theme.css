@@ -31,3 +31,9 @@ html[data-season="christmas"][data-season-visible] #normal-delay-list > .operati
   backdrop-filter: blur(22px) saturate(1.1);
 }
 #screen { transition: background-color .8s, color .8s; }
+/* オーナメントのきらめき */
+.xmas-spark { position:absolute; width:22px; height:22px; margin:-11px 0 0 -11px; pointer-events:none; filter:drop-shadow(0 0 4px rgba(255, 250, 230, .9)); animation:xmas-spark 1.2s ease-in-out forwards; }
+.xmas-spark svg { display:block; width:22px; height:22px; }
+@keyframes xmas-spark { 0% { scale:0; rotate:-20deg; opacity:0; } 40% { scale:1; rotate:10deg; opacity:1; } 100% { scale:0; rotate:40deg; opacity:0; } }
+.xmas-orn.is-glint svg:first-child { animation:xmas-glow 1.2s ease-in-out; }
+@keyframes xmas-glow { 0%, 100% { filter:brightness(1); } 40% { filter:brightness(1.45); } }

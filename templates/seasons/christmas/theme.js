@@ -3,8 +3,11 @@
 // ずっと見ている人への仕掛け: 雪は見せているあいだ少しずつ積もって厚くなり（時報で隠れると元に戻る）、
 // 数分に一度、淡いそりの影がカードの奥（すりガラスの向こう）を横切って、先頭のトナカイの鼻だけが赤く光る。
 // すりガラスのカードの角の霜も、雪と同じ速さで広がる。
+// 少し見ていると気付く動き: 見出しの夜空の流れ星、オーナメントのきらめき、枝から落ちる雪（数十秒に一度）。
 window.signageSeason.define('christmas', ({ screen, back, front, motion, hidden }) => {
   const rand = (a, b) => a + Math.random() * (b - a);
+  const EVERY = { meteor: [20, 40], glint: [8, 16], puff: [15, 30] };
+  let tips = [], cabinAt = null;
 
   // 雪の夜の景色。すりガラスのカードの向こうに、ぼやけて続いて見える（一度描くだけ）
   const scene = document.createElement('canvas');
@@ -37,7 +40,9 @@ window.signageSeason.define('christmas', ({ screen, back, front, motion, hidden 
       { base: h * .76, amp: [34, 14], size: [56, 104], gap: [16, 70], fill: '#12302A', snow: '#B4C7D4', ground: '#7F95A6', low: '#36505E', haze: 'rgba(30,58,72,.3)' },
       { base: h * .93, amp: [22, 10], size: [86, 150], gap: [24, 110], fill: '#0B2420', snow: '#D3DFE9', ground: '#9DB0BF', low: '#3E5666', haze: null }
     ];
+    tips = [];
     rows.forEach((row, n) => {
+      row.near = n > 0;
       const p1 = r() * 6.28, p2 = r() * 6.28, f1 = 260 + r() * 200, f2 = 90 + r() * 60;
       const hill = x => row.base + Math.sin(x / f1 + p1) * row.amp[0] + Math.sin(x / f2 + p2) * row.amp[1];
       // 地面
@@ -60,7 +65,7 @@ window.signageSeason.define('christmas', ({ screen, back, front, motion, hidden 
         x += row.gap[0] + r() * (row.gap[1] - row.gap[0]);
       }
       // 小屋（近い丘の右寄り。運行情報の下の空きから見える）
-      if (n === 1) cabin(c, w * .875, hill(w * .875) + 4, r);
+      if (n === 1) { cabinAt = { x: w * .875, y: hill(w * .875) + 4 }; cabin(c, cabinAt.x, cabinAt.y, r); }
       // 手前の段との間の霞
       if (row.haze) {
         const top = row.base - 120, bottom = rows[n + 1].base;
@@ -95,6 +100,7 @@ window.signageSeason.define('christmas', ({ screen, back, front, motion, hidden 
       for (const side of [1, -1]) {
         if (side < 0 && r() < .2) continue;
         const tipX = cx + side * half * (.85 + r() * .1), tipY = (side > 0 ? t1 + dropR : t1 + dropL) - tierH * .08;
+        if (row.near && i >= tiers - 3) tips.push({ x: tipX, y: tipY, side, size });
         c.beginPath(); c.moveTo(cx, t0 - 1);
         c.quadraticCurveTo(cx + side * half * .45, t0 + tierH * .5, tipX, tipY);
         c.quadraticCurveTo(cx + side * half * .5, t0 + tierH * .5 + t, cx, t0 + t * 1.2);
@@ -143,6 +149,64 @@ window.signageSeason.define('christmas', ({ screen, back, front, motion, hidden 
       context.globalAlpha = f.alpha;
       context.beginPath(); context.arc(f.x + Math.sin(t * f.sway + f.phase) * f.drift, f.y, f.r, 0, 6.2832); context.fill();
     }
+    context.globalAlpha = 1;
+    if (dt) extras(dt, t, w, h);
+  }
+
+  // 少し見ていると気付く動き（それぞれ数十秒に一度、1つだけ起きる）: 流れ星、オーナメントのきらめき、枝から落ちる雪
+  const next = ([a, b]) => rand(a, b);
+  let meteor = null, meteorIn = next(EVERY.meteor) * .3, puffs = [], puffIn = next(EVERY.puff) * .3;
+  function covered(x, y) {
+    const origin = screen.getBoundingClientRect(), scale = origin.width / screen.clientWidth || 1;
+    return [...screen.querySelectorAll('#normal-down-list > div, #normal-up-list > div, #normal-bus-list > div, #normal-delay-list > .operation-group, header')].some(node => {
+      const b = node.getBoundingClientRect(), l = (b.left - origin.left) / scale, t = (b.top - origin.top) / scale;
+      return b.width && x > l - 6 && x < l + b.width / scale + 6 && y > t - 6 && y < t + b.height / scale + 6;
+    });
+  }
+  function extras(dt, t, w, h) {
+    const c = context;
+    // 流れ星: 見出しの空き（札と時計のあいだの夜空）を、短く斜めに流れる
+    {
+      if (!meteor && (meteorIn -= dt) <= 0) {
+        // 月をよけて、月の左（札の側へ）か右（時計の側へ）のどちらかの空だけを流れる
+        const dir = Math.random() < .5 ? 1 : -1, angle = rand(.2, .36);
+        meteor = { x: dir < 0 ? rand(w * .615, w * .625) : rand(w * .658, w * .672), y: rand(8, 26), dx: Math.cos(angle) * dir, dy: Math.sin(angle), run: rand(190, 215), len: rand(110, 150), life: 0, dur: rand(.7, .9) };
+      }
+      if (meteor) {
+        const m = meteor; m.life += dt;
+        const p = m.life / m.dur, run = m.run * Math.min(1, p), tail = Math.min(run, m.len * (1 - Math.max(0, p - .7) / .3));
+        const hx = m.x + m.dx * run, hy = m.y + m.dy * run, fade = p < .7 ? 1 : Math.max(0, 1 - (p - .7) / .3);
+        const g = c.createLinearGradient(hx - m.dx * tail, hy - m.dy * tail, hx, hy);
+        g.addColorStop(0, 'rgba(220,235,255,0)'); g.addColorStop(1, `rgba(245,250,255,${(.85 * fade).toFixed(3)})`);
+        c.strokeStyle = g; c.lineWidth = 1.6; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(hx - m.dx * tail, hy - m.dy * tail); c.lineTo(hx, hy); c.stroke();
+        c.fillStyle = `rgba(255,255,255,${(.9 * fade).toFixed(3)})`; c.beginPath(); c.arc(hx, hy, 1.6, 0, 6.2832); c.fill();
+        if (p >= 1) { meteor = null; meteorIn = next(EVERY.meteor); }
+      }
+    }
+    // 枝の雪がさらっと落ちる（カードに隠れていない手前の木から）。小屋の窓の灯りはかすかに揺らぐ
+    {
+      if ((puffIn -= dt) <= 0) {
+        puffIn = next(EVERY.puff);
+        const open = tips.filter(tip => tip.x > 0 && tip.x < w && !covered(tip.x, tip.y) && !covered(tip.x, tip.y + 50));
+        const tip = open[Math.floor(Math.random() * open.length)];
+        if (tip) for (let i = 0; i < 16 + tip.size / 8; i++) puffs.push({ x: tip.x - tip.side * rand(0, 10), y: tip.y + rand(-3, 2), vx: tip.side * rand(2, 16), vy: rand(-6, 6), r: rand(.7, 1.9), life: 0, dur: rand(1.2, 2.1) });
+      }
+      c.fillStyle = '#E4ECF4';
+      puffs = puffs.filter(s => (s.life += dt) < s.dur);
+      for (const s of puffs) {
+        s.vy += 70 * dt; s.vx *= .985; s.x += s.vx * dt; s.y += s.vy * dt;
+        c.globalAlpha = .8 * (1 - s.life / s.dur); c.beginPath(); c.arc(s.x, s.y, s.r, 0, 6.2832); c.fill();
+      }
+      c.globalAlpha = 1;
+      if (cabinAt) {
+        const { x, y } = cabinAt, flicker = .5 + .25 * Math.sin(t * 7.3) * Math.sin(t * 2.9 + 1) + .15 * Math.sin(t * 13.1);
+        const g = c.createRadialGradient(x - 12, y - 18, 0, x - 12, y - 18, 40);
+        g.addColorStop(0, `rgba(255,190,110,${(.22 * flicker).toFixed(3)})`); g.addColorStop(1, 'rgba(255,190,110,0)');
+        c.fillStyle = g; c.fillRect(x - 60, y - 60, 100, 90);
+      }
+    }
+    glints(dt);
   }
 
   // 積もった雪。カードの上辺に沿って、ふくらみと端のたれを少しだけ付ける（形は列ごとに固定）
@@ -245,6 +309,7 @@ window.signageSeason.define('christmas', ({ screen, back, front, motion, hidden 
       + `<path d="M0 0V${string + 2}" stroke="#C9A24A" stroke-width="1.2"/><path d="M${p}Z" fill="url(#xmas-star)" stroke="#FFF1C2" stroke-width=".6" stroke-linejoin="round"/></svg>`;
   }
   const items = [bauble('a', 'red', 21, 54), star(84), bauble('b', 'gold', 17, 30), bauble('c', 'green', 23, 66), bauble('d', 'silver', 15, 44), bauble('e', 'red', 18, 22)];
+  const spots = [[21, 54], null, [17, 30], [23, 66], [15, 44], [18, 22]].map(s => s ? { x: s[0] + 4 - s[0] * .34, y: s[1] + 8 + s[0] * .62 } : { x: 20, y: 84 + 11 });
   hang.innerHTML = items.map((svg, i) => `<div class="xmas-orn" style="--sway:${(4.2 + (i % 3) * .9).toFixed(1)}s;--delay:${(-i * 1.3).toFixed(1)}s">${svg}</div>`).join('')
     + '<div class="xmas-label"><b>Merry Christmas</b><span class="xmas-day"></span></div>';
   // 札の下の小さな文言は、画面の日付に合わせる（期間は管理画面で変えられるので、12/25 以外にも出る）
@@ -258,6 +323,20 @@ window.signageSeason.define('christmas', ({ screen, back, front, motion, hidden 
   }
   dayLabel();
   front.append(hang);
+  let glintIn = next(EVERY.glint) * .3, lastGlint = -1;
+  function glints(dt) {
+    if ((glintIn -= dt) > 0) return;
+    glintIn = next(EVERY.glint);
+    const orns = hang.querySelectorAll('.xmas-orn');
+    let i; do { i = Math.floor(Math.random() * orns.length); } while (orns.length > 1 && i === lastGlint);
+    lastGlint = i;
+    const orn = orns[i], spark = document.createElement('i');
+    spark.className = 'xmas-spark';
+    spark.style.left = `${spots[i].x}px`; spark.style.top = `${spots[i].y}px`;
+    spark.innerHTML = '<svg viewBox="-16 -16 32 32" width="32" height="32"><path d="M0-15Q1.6-1.6 15 0Q1.6 1.6 0 15Q-1.6 1.6-15 0Q-1.6-1.6 0-15Z" fill="#FFFFFF"/></svg>';
+    orn.append(spark); orn.classList.add('is-glint');
+    setTimeout(() => { spark.remove(); orn.classList.remove('is-glint'); }, 1300);
+  }
   function placeHang() {
     const header = screen.querySelector('header'), name = screen.querySelector('#station-name');
     if (!header || !name) { hang.hidden = true; return; }
