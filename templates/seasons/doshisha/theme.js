@@ -14,7 +14,8 @@ window.signageSeason.define('doshisha', ({ screen, back, front, motion, hidden }
   const ground = document.createElement('canvas');
   ground.className = 'ds-ground';
   back.append(ground);
-  // シルクの布地: 波打つ布の高さを関数で決め、その傾きに光を当てて照り（つや）を計算する。
+  // シルクの布地: 縦にそろったひだの高さを関数で決め、その傾きに光を当てて照り（つや）を計算する。
+  // 向きのばらばらな波を重ねると水面のように見えて布に見えなかったので、ひだは一方向にそろえ、長さ方向で太さを変え、谷を鋭くしている。
   // 画面の1/4の解像度で描いて引き伸ばす（シルクは表面が滑らかなので粗く描いても見た目が変わらず、負荷が小さい）。
   // WebGL が使えない端末では、下の静止した地だけを出す
   const silk = document.createElement('canvas');
@@ -27,24 +28,27 @@ window.signageSeason.define('doshisha', ({ screen, back, front, motion, hidden }
     gl.attachShader(program, compile(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'));
     gl.attachShader(program, compile(gl.FRAGMENT_SHADER, `precision mediump float;
 uniform vec2 res;uniform float t;
+// ひだ: ほぼ縦にそろった山と谷。ひだごとに長さ方向で太さが変わり、ゆるく曲がる。波は竿側から先へゆっくり流れる
 float h(vec2 q){
-  return .50*sin(q.x*1.25+q.y*.30+t*.21)
-        +.32*sin(q.x*2.05-q.y*.55-t*.29+1.7)
-        +.16*sin(q.x*3.40+q.y*1.05+t*.37+4.1)
-        +.10*sin(q.x*.70-q.y*1.60+t*.17+2.3);
+  float u=q.x+.28*q.y+.22*sin(q.y*.55+t*.07)+.12*sin(q.y*1.3-t*.11);
+  float s=0.;
+  s+=.55*(.55+.45*sin(q.y*.42+t*.09))*sin(u*1.5-t*.26);
+  s+=.30*(.5+.5*sin(q.y*.71+1.3-t*.13))*sin(u*2.6+1.1-t*.34);
+  s+=.16*(.5+.5*sin(q.y*1.1+2.7+t*.17))*sin(u*4.3+2.2-t*.45);
+  // 谷を細く鋭く、山を丸く（布が寄って折れる形）
+  return s-.25*abs(sin(u*1.5-t*.26+.4));
 }
 void main(){
   vec2 uv=gl_FragCoord.xy/res;
-  vec2 q=vec2(uv.x*res.x/res.y,uv.y)*3.2;
-  float e=.01,c=h(q);
-  vec3 n=normalize(vec3(-(h(q+vec2(e,0.))-c)/e*.55,-(h(q+vec2(0.,e))-c)/e*.55,1.));
-  vec3 l=normalize(vec3(-.45,.65,.6)),hv=normalize(l+vec3(0.,0.,1.));
-  float d=clamp(dot(n,l),0.,1.),sp=max(dot(n,hv),0.);
-  vec3 base=vec3(.17,.015,.22)*(.30+.85*d);
-  vec3 sheen=vec3(.78,.55,.95)*(pow(sp,14.)*.20+pow(sp,70.)*.30);
-  vec3 col=base+sheen;
-  float v=smoothstep(1.15,.35,length(uv-vec2(.5,.55)));
-  gl_FragColor=vec4(col*(.55+.45*v),1.);
+  vec2 q=vec2(uv.x*res.x/res.y,uv.y)*4.0;
+  float e=.008,c=h(q);
+  vec2 g=vec2(h(q+vec2(e,0.))-c,h(q+vec2(0.,e))-c)/e;
+  vec3 n=normalize(vec3(-g*.9,1.));
+  vec3 l=normalize(vec3(-.55,.55,.62)),hv=normalize(l+vec3(0.,0.,1.));
+  float d=clamp(dot(n,l)*.5+.5,0.,1.),sp=max(dot(n,hv),0.);
+  vec3 base=mix(vec3(.035,0.,.05),vec3(.34,.05,.43),d*d);
+  vec3 col=base+vec3(.85,.62,1.)*(pow(sp,9.)*.14+pow(sp,52.)*.70)+vec3(1.,.92,1.)*pow(sp,200.)*.30;
+  gl_FragColor=vec4(col*.82,1.);
 }`));
     gl.linkProgram(program);
     if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
