@@ -63,6 +63,10 @@ td:last-child{text-align:right}
 .field label{font-size:15px}.field .hint{grid-column:1/-1;font-size:13px;color:var(--dim);margin-top:-2px}
 .field input[type=number]{width:96px;text-align:right}
 .field input[type=text]{width:220px}
+.providers-field>span{font-size:15px}
+.providers{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 14px;margin-top:4px}
+.providers label{display:flex;align-items:center;gap:8px;font-size:14.5px;padding:3px 0;cursor:pointer}
+.providers input{width:16px;height:16px;accent-color:var(--ok);margin:0}
 .group-title{font-size:13px;color:var(--dim);letter-spacing:.08em;margin:18px 0 2px}
 .group-title:first-child{margin-top:0}
 .switch{position:relative;width:44px;height:24px;flex-shrink:0}
@@ -158,6 +162,7 @@ textarea{width:100%;min-height:340px;margin-top:10px;font-family:ui-monospace,Me
       <div class="field"><label for="f-trains">列車</label><label class="switch"><input type="checkbox" id="f-trains" data-key="features.trains"><span></span></label></div>
       <div class="field"><label for="f-buses">バス</label><label class="switch"><input type="checkbox" id="f-buses" data-key="features.buses"><span></span></label></div><div class="hint">片方だけオンにすると、交通情報の時間帯は「バス「測量」」か「電車「測量」」を表示します（京阪が見合わせ時の画面になるときは、その画面）。どちらもオフにすると、予定や手動の切り替えにかかわらず時計を表示します</div>
       <div class="field"><label for="f-delays">運行情報</label><label class="switch"><input type="checkbox" id="f-delays" data-key="features.delays"><span></span></label></div>
+      <div class="field providers-field"><span>運行情報を出す会社</span><div class="providers" id="d-providers" data-key="delays.providers" data-providers role="group" aria-label="運行情報を出す会社"></div><div class="hint" id="providers-hint"></div></div>
       <div class="field"><label for="f-weather">気象警報</label><label class="switch"><input type="checkbox" id="f-weather" data-key="features.weather"><span></span></label></div>
 
       <div class="group-title">列車</div>
@@ -174,7 +179,7 @@ textarea{width:100%;min-height:340px;margin-top:10px;font-family:ui-monospace,Me
       <div class="savebar needs-auth"><button class="btn primary" type="submit" id="save-config" disabled>保存して反映</button><button class="btn" type="button" id="reset-config" disabled>元に戻す</button><span class="msg" id="config-msg" role="status"></span></div>
     </form>
     <details id="raw-details"><summary>設定ファイルを直接編集する</summary>
-      <p class="note">上の欄にない項目（見合わせ判定の基準、運行情報の取得先など）はここで変えます。項目の意味は config.yml.example にあります。</p>
+      <p class="note">上の欄にない項目（見合わせ判定の基準、運行情報で表示する路線など）はここで変えます。項目の意味は config.yml.example にあります。</p>
       <textarea id="raw-config" spellcheck="false" aria-label="config.yml"></textarea>
       <div class="savebar needs-auth"><button class="btn primary" type="button" id="save-raw">保存して反映</button><span class="msg" id="raw-msg" role="status"></span></div>
     </details>
@@ -216,7 +221,7 @@ function setAuthed(value){
   $('login-card').hidden=value;
   $('auth-state').innerHTML=value?'ログイン中 <button class="btn small" id="logout">ログアウト</button>':'';
   if(value)$('logout').onclick=()=>{token='';localStorage.removeItem('admin_token');setAuthed(false);};
-  for(const el of document.querySelectorAll('.needs-auth button,.needs-auth select,.needs-auth input,select.needs-auth,#config-form input,#raw-config'))el.disabled=!value;
+  for(const el of document.querySelectorAll('.needs-auth button,.needs-auth select,.needs-auth input,select.needs-auth,#config-form input,#config-form select,#raw-config'))el.disabled=!value;
   updateDirty();
   renderRules();
   renderSeasons();
@@ -415,25 +420,59 @@ function getPath(obj,key){return key.split('.').reduce((o,k)=>o?.[k],obj);}
 function setPath(obj,key,value){const keys=key.split('.');let o=obj;for(const k of keys.slice(0,-1))o=o[k]=(o[k]&&typeof o[k]==='object')?o[k]:{};o[keys.at(-1)]=value;}
 function current(el){
   const v=getPath(loadedConfig,el.dataset.key);
+  if(el.hasAttribute('data-providers'))return providerList(v);
   if(v!==undefined)return v;
   if(el.dataset.key.startsWith('features.'))return true;
   return el.type==='checkbox'?false:el.hasAttribute('data-nullable')?null:undefined;
 }
+const PROVIDERS=[['keihan','京阪'],['jrw','JR西日本'],['hankyu','阪急'],['hanshin','阪神'],['kintetsu','近鉄'],['nankai','南海'],['osaka_metro','Osaka Metro'],['osaka_monorail','大阪モノレール'],['yahoo','Yahoo! 路線情報']];
+const DEFAULT_PROVIDERS=PROVIDERS.slice(0,8).map(([id])=>id);
+$('d-providers').innerHTML=PROVIDERS.map(([id,name])=>`<label><input type="checkbox" value="${id}">${esc(name)}</label>`).join('');
+/* 一覧に無い取得先（設定ファイルに手で書いたもの）は、欄を保存しても消さない */
+function providerList(v){
+  if(v==='all')return 'all';
+  const list=v==null?DEFAULT_PROVIDERS:v, known=PROVIDERS.map(([id])=>id);
+  return [...known.filter(id=>list.includes(id)),...list.filter(id=>!known.includes(id))];
+}
+function providersFromBoxes(el){
+  const raw=providerList(getPath(loadedConfig,el.dataset.key));
+  const checked=[...el.querySelectorAll('input:checked')].map(box=>box.value);
+  if(raw==='all'&&!checked.length)return 'all';
+  const known=PROVIDERS.map(([id])=>id);
+  return [...checked,...(raw==='all'?[]:raw.filter(id=>!known.includes(id)))];
+}
+function showProviderHint(){
+  const v=providersFromBoxes($('d-providers')), notes=[];
+  if(v==='all')notes.push('今は設定ファイルで全国の取得元（all）を使っています。チェックして保存すると、チェックした会社だけになります');
+  else{
+    if(!v.length)notes.push('どこからも取得しません');
+    const extra=v.filter(id=>!PROVIDERS.some(([known])=>known===id));
+    if(extra.length)notes.push(`ほかに設定ファイルで ${extra.join('・')} を指定しています`);
+    if(v.includes('yahoo'))notes.push('Yahoo! は運行情報の二次利用を禁じています。Yahoo! の分は会社ごとの組に入らないため、画面には出ません');
+  }
+  notes.push('チェックの無い会社だけの組（「近鉄」など）は画面に出しません');
+  $('providers-hint').textContent=notes.join('。');
+}
 function fields(){return [...document.querySelectorAll('#config-form [data-key]')];}
 function fieldValue(el){
+  if(el.hasAttribute('data-providers'))return providersFromBoxes(el);
   if(el.type==='checkbox')return el.checked;
   if(el.hasAttribute('data-list'))return el.value.split(/[,、\s]+/).filter(Boolean).map(v=>/^\d+$/.test(v)?Number(v):v);
   if(el.type==='number')return el.value===''?(el.hasAttribute('data-nullable')?null:undefined):Number(el.value);
   return el.value.trim();
 }
 function showValue(el,v){
+  if(el.hasAttribute('data-providers')){for(const box of el.querySelectorAll('input'))box.checked=v!=='all'&&v.includes(box.value);showProviderHint();return;}
   if(el.type==='checkbox')el.checked=!!v;
   else if(el.hasAttribute('data-list'))el.value=(v||[]).join(', ');
   else el.value=v??'';
 }
 function formConfig(){
   const cfg=structuredClone(loadedConfig);
-  for(const el of fields()){const v=fieldValue(el);if(v!==undefined)setPath(cfg,el.dataset.key,v);}
+  for(const el of fields()){
+    const v=fieldValue(el);
+    if(v!==undefined)setPath(cfg,el.dataset.key,v);
+  }
   return cfg;
 }
 function updateDirty(){
@@ -449,10 +488,11 @@ async function loadConfig(){
 }
 $('config-form').addEventListener('input',updateDirty);
 $('config-form').addEventListener('change',updateDirty);
+$('d-providers').addEventListener('change',showProviderHint);
 $('reset-config').onclick=()=>{loadConfig();};
 $('config-form').onsubmit=async e=>{
   e.preventDefault();
-  for(const el of fields())if(!el.checkValidity()){el.reportValidity();return;}
+  for(const el of fields())if(el.checkValidity&&!el.checkValidity()){el.reportValidity();return;}
   try{const r=await api('PUT','/api/config/json',formConfig());await loadConfig();flash('config-msg',r.reloaded?'保存して反映しました':'保存しました（反映は次の取得から）',true);setTimeout(refreshStatus,1500);}
   catch(err){flash('config-msg',err.message,false);}
 };

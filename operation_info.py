@@ -58,7 +58,11 @@ _SEVERITY = {status: index for index, status in enumerate((
 def groups(tracker: Optional[Tracker], cfg: dict) -> list[dict]:
     result = []
     only_lines = cfg.get("only_lines", DEFAULT_ONLY_LINES) or {}
+    enabled = _enabled_providers(cfg)
     for group in cfg.get("groups", DEFAULT_GROUPS):
+        # 掲載の許可を会社ごとに取っているので、許可の無い会社だけの組は「情報なし」とも出さない
+        if enabled is not None and not enabled & set(group["providers"]):
+            continue
         names = group.get("lines")
         order = {normalize("NFKC", name): i for i, name in enumerate(names or [])}
         lines = [line for line in (tracker.lines if tracker else ())
@@ -85,12 +89,20 @@ def build_tracker(cfg: dict, snapshot_dir: Optional[str] = None) -> Tracker:
     if cfg.get("providers") == "all":
         # ライブラリの既定（全取得元から、規約や APIキーの扱いで明示指定が要る yahoo・mta_subway・odakyu・db を除く）
         return Tracker(snapshot_dir=snapshot_dir)
-    providers = tuple(cfg.get("providers") or DEFAULT_PROVIDERS)
+    providers = tuple(_enabled_providers(cfg))
     overrides = []
     if "yahoo" in providers:
         from train_operation_info.providers.yahoo import YahooArea, YahooProvider
         overrides.append(YahooProvider(areas=(YahooArea.KINKI,), snapshot_dir=snapshot_dir))
     return Tracker(enabled_providers=providers, snapshot_dir=snapshot_dir, overrides=overrides)
+
+
+def _enabled_providers(cfg: dict) -> Optional[set[str]]:
+    """取得する取得先。all のときは None。空の一覧は「どこからも取らない」で、既定の8社には戻さない"""
+    providers = cfg.get("providers")
+    if providers == "all":
+        return None
+    return set(DEFAULT_PROVIDERS if providers is None else providers)
 
 
 def _wanted(line: Line, only_lines: dict) -> bool:

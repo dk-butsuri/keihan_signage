@@ -39,6 +39,7 @@ const path=require('node:path');
             if(pathname==='/api/mode'&&method==='POST'){modeRequest=JSON.parse(request.postData());return route.fulfill({json:{mode:modeRequest.mode,source:'manual',override_until:new Date(Date.now()+3600e3).toISOString()}});}
             if(pathname==='/api/mode')return route.fulfill({json:{mode:'transit',source:'schedule',override_until:null}});
             if(pathname==='/api/mode/stream')return route.fulfill({contentType:'text/event-stream',body:''});
+            if(pathname==='/api/season')return route.fulfill({json:{override:null,periods:[],active:null}});
             if(pathname==='/api/displays')return route.fulfill({json:{count:1,connected_since:[now]}});
             if(pathname==='/transit/api/status')return transitUp?route.fulfill({json:status}):route.fulfill({status:502,json:{detail:'Upstream unreachable'}});
             return route.fulfill({contentType:'text/html',body:'<body style="background:#123"></body>'});
@@ -83,6 +84,27 @@ const path=require('node:path');
         assert.equal(savedConfig.trains.sub_station_id,null);
         for(const [key,value] of [['features.extra',false],['trains.map_compress_ranges',[[5,10],[14,15]]],['buses.custom',null],['delays',config.delays],['intervals',config.intervals],['extra_section',config.extra_section]])
             assert.deepEqual(key.split('.').reduce((o,k)=>o[k],savedConfig),value,`${key} should be preserved`);
+
+        const box=id=>page.locator(`#d-providers input[value=${id}]`);
+        const save=async()=>{await page.evaluate(()=>{document.getElementById('config-msg').textContent='';});await page.locator('#save-config').click();await page.waitForFunction(()=>document.getElementById('config-msg').textContent.includes('反映'));};
+        assert.equal(await page.locator('#d-providers input:checked').count(),0,'all is not shown as a set of companies');
+        assert.match(await page.locator('#providers-hint').textContent(),/全国/);
+        await box('keihan').check();await box('hankyu').check();await save();
+        assert.deepEqual(savedConfig.delays.providers,['keihan','hankyu']);
+        assert.deepEqual(savedConfig.delays.only_lines,config.delays.only_lines,'other delay settings are kept');
+        config.delays={...config.delays,providers:['hankyu','keihan','tobu']};await page.evaluate(()=>loadConfig());
+        assert.equal(await page.locator('#save-config').isDisabled(),true,'order and unknown providers do not make the form dirty');
+        assert.match(await page.locator('#providers-hint').textContent(),/tobu/);
+        await box('keihan').uncheck();await box('yahoo').check();
+        assert.match(await page.locator('#providers-hint').textContent(),/二次利用/);
+        await save();
+        assert.deepEqual(savedConfig.delays.providers,['hankyu','yahoo','tobu'],'unknown providers survive');
+        config.delays={...config.delays,providers:['hankyu']};await page.evaluate(()=>loadConfig());
+        await box('hankyu').uncheck();await save();
+        assert.deepEqual(savedConfig.delays.providers,[],'no company means nothing, not the default');
+        delete config.delays.providers;await page.evaluate(()=>loadConfig());
+        assert.equal(await page.locator('#d-providers input:checked').count(),8,'missing setting shows the eight default companies');
+        config.delays={providers:'all',only_lines:{jrw:['大阪環状線']}};await page.evaluate(()=>loadConfig());
 
         status={...status,trains:{...status.trains,error:'列車位置を取得できていないため表示を止めています（12:00時点の情報）'},buses:{...status.buses,error:'のりば1: timeout'}};
         await page.evaluate(()=>refreshStatus());

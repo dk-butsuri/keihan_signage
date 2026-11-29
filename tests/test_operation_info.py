@@ -96,6 +96,19 @@ def test_build_tracker_yahoo_is_kinki_only():
     assert [a.name for a in yahoo.areas] == ["KINKI"]
 
 
+def test_build_tracker_empty_list_fetches_nothing():
+    assert not operation_info.build_tracker({"providers": []}).providers
+    assert {p.provider_id for p in operation_info.build_tracker({}).providers} == set(operation_info.DEFAULT_PROVIDERS)
+
+
+def test_groups_hide_companies_without_permission():
+    tracker = _FakeTracker([_line("keihan", "京阪本線", LineStatus.NORMAL), _line("hankyu", "京都線", LineStatus.DELAYED)])
+    groups = operation_info.groups(tracker, {"providers": ["keihan", "hankyu"]})
+    assert [(g["name"], g["status"]) for g in groups] == [("京阪", "平常運転"), ("その他の私鉄", "列車遅延")]
+    assert operation_info.groups(tracker, {"providers": []}) == []
+    assert len(operation_info.groups(tracker, {"providers": "all"})) == 6
+
+
 @pytest.fixture
 def anyio_backend():
     return "asyncio"
