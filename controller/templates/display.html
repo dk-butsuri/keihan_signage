@@ -88,8 +88,7 @@ const ATLAS_PATHS=['/clock/','/transit/board/bus/','/transit/board/train/'];
 const HANDOFF_LIMIT_MS=20000, OUTRO_LIMIT_MS=8000;
 var handoff = null;
 function handoffAllowed(from, to) {
-    return to==='/transit/' && ATLAS_PATHS.includes(from) && $('reconnecting-screen').hidden && !document.hidden
-        && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return to==='/transit/' && ATLAS_PATHS.includes(from) && $('reconnecting-screen').hidden && !document.hidden;
 }
 function startHandoff(path) {
     const frame=document.createElement('iframe');

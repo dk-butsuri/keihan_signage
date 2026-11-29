@@ -85,10 +85,10 @@ if(handoff){const mode=parent.__transit;
         await page.close();
     }
     {
-        // 動きを減らす設定ではつながない
+        // OSの「動きを減らす」設定でもつなぐ
         const page=await controller({reduced:true});
         await page.evaluate(()=>setMode('transit','full'));
-        assert.deepEqual((await frames(page)).map(f=>[f.id,f.src]),[['f','/transit/']]);
+        assert.ok((await frames(page)).some(f=>f.src==='/transit/?handoff=atlas'));
         await page.close();
     }
 

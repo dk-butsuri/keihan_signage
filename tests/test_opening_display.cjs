@@ -51,15 +51,15 @@ const groups=['京阪','大阪メトロ','JR','大阪モノレール','近鉄','
         await page.evaluate(()=>{trainData.up_trains[0].destination='樟葉';render();});assert.equal(await state(page),'completed');await cleaned(page);
         await baseline.page.close();await page.close();
     }
-    for(const event of ['update','resize','hidden','motion']) {
+    for(const event of ['update','resize','hidden']) {
         const {page}=await view();await waitState(page,'running');
         if(event==='update')await page.evaluate(()=>renderBuses());
         if(event==='resize')await page.setViewportSize({width:1280,height:800});
         if(event==='hidden')await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));});
-        if(event==='motion')await page.emulateMedia({reducedMotion:'reduce'});
         await waitState(page,'skipped');await cleaned(page);await page.evaluate(()=>render());assert.equal(await state(page),'skipped');await page.close();
     }
-    for(const options of [{reduced:true},{suspended:true},{fail:true},{broken:true}]) {
+    {const {page}=await view({reduced:true});await waitState(page,'running');await page.close();}
+    for(const options of [{suspended:true},{fail:true},{broken:true}]) {
         const {page}=await view(options);await waitState(page,'skipped');await cleaned(page);await page.close();
     }
     const slow=await view({slow:true});await slow.page.clock.runFor(2100);await waitState(slow.page,'skipped');await cleaned(slow.page);await slow.release();await slow.page.locator('#normal-bus-list .bus-card').first().waitFor();assert.equal(await state(slow.page),'skipped');await slow.page.close();

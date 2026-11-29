@@ -5,7 +5,7 @@ addEventListener('error',e=>{const t=e.target;if(t&&t!==window&&(t.src||t.href))
 addEventListener('unhandledrejection',e=>{const r=e.reason;send('rejection',r instanceof Error?r.message:r,r instanceof Error?String(r.stack||'').split('\n')[1]?.trim():'');});})();</script><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400&amp;family=Zen+Kaku+Gothic+New:wght@300;400;500;700&amp;display=swap"><script>
 const config = {{ config | tojson }};
 const openingAssembly={settled:new Set(),failed:new Set(),timer:null};
-const openingAllowed=!config.demo&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&new URLSearchParams(location.search).get('motion')!=='off';
+const openingAllowed=!config.demo&&!document.hidden&&new URLSearchParams(location.search).get('motion')!=='off';
 document.documentElement.dataset.assembly=openingAllowed?'pending':'skipped';
 // 端末が「測量」の画面から切り替えるときは、裏で読み込まれて合図を待つ（opening.js）。待つあいだがあるので、あきらめるまでを長くする
 const openingHandoff=new URLSearchParams(location.search).get('handoff')==='atlas'&&window.parent!==window;
@@ -563,7 +563,6 @@ function renderBuses() {
     }
 }
 const operationPagers = [];
-const operationMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let operationKey = null;
 function operationSpan(className, text) {
     const span = document.createElement('span'); span.className = className; span.textContent = text;
@@ -595,7 +594,7 @@ class OperationPager {
         this.index=(this.index+1)%this.pages.length;
         const current=this.pages[this.index];
         this.root.replaceChildren(current);
-        const duration=operationMotion.matches?0:this.slide?360:300;
+        const duration=this.slide?360:300;
         if(duration) {
             if(this.slide) {
                 this.root.prepend(previous);
@@ -750,7 +749,6 @@ function renderDelays() {
 }
 document.addEventListener('visibilitychange',()=>operationPagers.forEach(pager=>pager.sync()));
 document.addEventListener('signage:assembly-state',()=>operationPagers.forEach(pager=>pager.sync()));
-operationMotion.addEventListener('change',()=>operationPagers.forEach(pager=>pager.animations.forEach(animation=>animation.finish())));
 function packMapLabels(items) {
     const blocks = [], offsets = [];
     let span = 0;

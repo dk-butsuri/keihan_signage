@@ -6,7 +6,7 @@
   const root = document.documentElement;
   const base = new URL('seasons/', document.currentScript.src).href;
   const params = new URLSearchParams(location.search);
-  const motion = params.get('motion') !== 'off' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motion = params.get('motion') !== 'off';
   const themes = {};
   let wanted = '', link = null, layers = [], cleanup = null;
 

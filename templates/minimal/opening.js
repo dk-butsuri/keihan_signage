@@ -7,7 +7,6 @@ export function startOpening({doc,boot,required,critical,hasError,handoff=false}
     const root=doc.documentElement,win=doc.defaultView,screen=doc.getElementById('screen');
     if(root.dataset.assembly!=='pending')return;
     let assembly=null,preparing=false,fontsReady=false,finished=false,released=!handoff,announced=false;
-    const motion=win.matchMedia('(prefers-reduced-motion: reduce)');
     const observer=new MutationObserver(consider);
     const tell=(state,extra={})=>{if(handoff)win.parent.postMessage({type:'signage:handoff',state,...extra},win.location.origin);};
     function finish(state) {
@@ -16,7 +15,7 @@ export function startOpening({doc,boot,required,critical,hasError,handoff=false}
         assembly?.destroy();root.classList.remove('assembly-pending');
         doc.removeEventListener('visibilitychange',visibility);
         doc.removeEventListener('signage:assembly-cancel',cancel);
-        win.removeEventListener('resize',cancel);motion.removeEventListener('change',cancel);
+        win.removeEventListener('resize',cancel);
         win.removeEventListener('message',message);
         doc.dispatchEvent(new Event('signage:assembly-state'));
         tell(state);
@@ -35,7 +34,7 @@ export function startOpening({doc,boot,required,critical,hasError,handoff=false}
     }
     function consider() {
         if(root.dataset.assembly!=='pending'||preparing)return;
-        if(doc.hidden||motion.matches||!doc.getElementById('suspended').hidden||critical.some(name=>boot.failed.has(name))||hasError()) {cancel();return;}
+        if(doc.hidden||!doc.getElementById('suspended').hidden||critical.some(name=>boot.failed.has(name))||hasError()) {cancel();return;}
         if(!fontsReady||!required.every(name=>boot.settled.has(name)))return;
         if(!released) {
             if(!announced){announced=true;tell('ready',{rule:rule()});}
@@ -44,7 +43,7 @@ export function startOpening({doc,boot,required,critical,hasError,handoff=false}
         preparing=true;
         win.requestAnimationFrame(()=>win.requestAnimationFrame(()=>{
             if(root.dataset.assembly!=='pending')return;
-            if(doc.hidden||motion.matches||!doc.getElementById('suspended').hidden||hasError()) {cancel();return;}
+            if(doc.hidden||!doc.getElementById('suspended').hidden||hasError()) {cancel();return;}
             try {
                 observer.disconnect();assembly=createScreenAssembly(doc,{headerRule:!handoff});
                 clearTimeout(boot.timer);root.dataset.assembly='running';root.classList.remove('assembly-pending');
@@ -57,7 +56,7 @@ export function startOpening({doc,boot,required,critical,hasError,handoff=false}
     observer.observe(screen,{childList:true,subtree:true,attributes:true});
     doc.addEventListener('visibilitychange',visibility);
     doc.addEventListener('signage:assembly-cancel',cancel);
-    win.addEventListener('resize',cancel);motion.addEventListener('change',cancel);
+    win.addEventListener('resize',cancel);
     if(handoff)win.addEventListener('message',message);
     doc.fonts.ready.then(()=>{fontsReady=true;consider();}).catch(cancel);
     consider();

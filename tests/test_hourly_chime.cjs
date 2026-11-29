@@ -83,13 +83,21 @@ const fs = require('fs'), os = require('os'), path = require('path');
   s = await state(p2); assert.equal(s.chime, ''); assert.equal(s.overlay, false); assert.equal(s.edges, 0);
   await p2.close();
 
-  // 演出OFF・動きを減らす設定では流さない。
-  for (const [url, reduced] of [['?motion=off', false], ['', true]]) {
-    const p = await browser.newPage({viewport: {width: 1920, height: 1080}, reducedMotion: reduced ? 'reduce' : 'no-preference'});
+  // 演出OFFでは流さない。
+  {
+    const p = await browser.newPage({viewport: {width: 1920, height: 1080}});
     await stub(p);
     await p.clock.install({time: new Date('2026-11-15T16:59:45+09:00')});
-    await p.goto(base + url); await p.clock.runFor(8000);
-    assert.equal((await state(p)).overlay, false, `no chime with ${url || 'reduced motion'}`);
+    await p.goto(base + '?motion=off'); await p.clock.runFor(8000);
+    assert.equal((await state(p)).overlay, false, 'no chime with ?motion=off');
+    await p.close();
+  }
+  // OSの「動きを減らす」設定は見ない（サイネージなので流す）。
+  {
+    const p = await open({width: 1920, height: 1080}, '2026-11-15T16:59:30+09:00');
+    await p.emulateMedia({reducedMotion: 'reduce'});
+    await p.clock.runFor(22000);
+    assert.equal((await state(p)).overlay, true, 'chime shown with reduced motion');
     await p.close();
   }
   assert.deepEqual(errors, []);

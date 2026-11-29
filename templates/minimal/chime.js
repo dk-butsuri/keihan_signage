@@ -16,7 +16,6 @@ const STYLE = `
    流せない状況（見合わせ・取得エラー・起動演出の途中など）ならその回は飛ばし、途中でそうなったら発車案内へ戻す。 */
 export function startHourlyChime({ doc, now, canPlay, variant = 'hype' }) {
   const win = doc.defaultView, root = doc.documentElement, screen = doc.getElementById('screen');
-  const motion = win.matchMedia('(prefers-reduced-motion: reduce)');
   let timer = null, run = null;
   const style = doc.createElement('style'); style.textContent = STYLE; doc.head.append(style);
 
@@ -30,7 +29,7 @@ export function startHourlyChime({ doc, now, canPlay, variant = 'hype' }) {
 
   function prepare(hour) {
     try {
-      if (run || doc.hidden || motion.matches || !canPlay()) { schedule(); return; }
+      if (run || doc.hidden || !canPlay()) { schedule(); return; }
       const overlay = doc.createElement('div'); overlay.className = 'signage-chime'; overlay.setAttribute('aria-hidden', 'true');
       const canvas = doc.createElement('canvas');
       const title = doc.createElement('div'); title.className = 'signage-chime-title';
@@ -82,13 +81,13 @@ export function startHourlyChime({ doc, now, canPlay, variant = 'hype' }) {
       const t = (now() - (run.hour - run.chime.ON * 1000)) / 1000;
       if (t < 0) { run.raf = win.requestAnimationFrame(frame); return; }
       if (!run.started) {
-        if (t > .5 || doc.hidden || motion.matches || !canPlay()) { finish(); return; }
+        if (t > .5 || doc.hidden || !canPlay()) { finish(); return; }
         run.started = true; root.dataset.chime = 'running';
         run.chime.buildAssembly(); observe();
         run.overlay.style.visibility = '';
         doc.dispatchEvent(new Event('signage:assembly-state'));
       }
-      if (t >= run.chime.DURATION || doc.hidden || motion.matches || !doc.getElementById('suspended').hidden) { finish(); return; }
+      if (t >= run.chime.DURATION || doc.hidden || !doc.getElementById('suspended').hidden) { finish(); return; }
       run.fit();
       run.chime.render(t);
       run.raf = win.requestAnimationFrame(frame);
