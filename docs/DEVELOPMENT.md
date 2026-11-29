@@ -157,6 +157,7 @@ API の `delay` は公式値を保ち、下限は別フィールドで返しま�
 運用環境では `snapshot_dir="/app/data/snapshots"` を設定し、`./volume/snapshots/` に応答を保存しています。
 バスの応答（接近情報・便の発着時刻表）は `/app/data/bus_snapshots`（ホスト側 `./volume/bus_snapshots/`）に保存します。
 遅延・運休などの運行情報（`train_operation_info`）は別の `/app/data/operation_snapshots` に保存し、ホスト側の `./volume/operation_snapshots/` に永続化します。
+気象庁の応答（`pyjmaxml`）は `/app/data/weather_snapshots`（ホスト側 `./volume/weather_snapshots/`）に保存します。
 10月31日（土）の朝の記録で、公式ダイヤの切替時刻を確認できます。
 
 更新後は transit を再ビルドして起動します。
@@ -184,6 +185,10 @@ PyPI に無いので、train_operation_info と同じく GitHub のコミット�
   コードの意味は気象庁の解説資料の別表4（特別警報級50・警報級30・警戒レベル3〜5相当31・41・51）に従って `weather.py` に書いています。
 - 札の描画は `templates/minimal/weather.js` で、サイネージと時計の画面（`clock/index.html`）の両方が読み込みます。
   時計の画面は controller 経由で開くので、`/transit/api/weather` と `/transit/assets/weather.js` を読みます。
+- `snapshot_dir`（`/app/data/weather_snapshots`）を渡すと、`update()` 1回分の HTTP 応答を解析前の生バイトのまま記録します（2026-11-29 の pyjmaxml から対応）。
+  別のコンテナに `./volume/weather_snapshots` を読み取り専用でマウントし、`ReplayingAsyncHttpClient(find_latest_capture("…/jma"))` と
+  `AsyncTracker(…, http=…, clock=lambda: http.capture.captured_at)` を作れば、ネットワークなしで同じ更新をそのまま再現できます（記録時点と同じ結果になる。デバッグ用の再現で、公式の再送ではない）。
+  capture は同じ階層の `bodies/` を読むので、ディレクトリ構造ごと扱ってください。
 - 画面の確認は、`/api/weather` を Playwright の `page.route` で差し替えると、警報が出ていない日でも行えます。
 - `python -m pytest tests/test_weather.py` で、本校の基準・並び順・予告の条件を確認します。
 

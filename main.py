@@ -302,7 +302,9 @@ async def update_weather_loop():
         areas = cfg.get("areas") or weather.DEFAULT_AREAS
         try:
             if _weather is None or _weather.areas != list(areas):
-                _weather = weather.WeatherWatcher(areas, user_agent="keihan_signage (+https://github.com/dk-butsuri/keihan_signage)")
+                _weather = weather.WeatherWatcher(
+                    areas, user_agent="keihan_signage (+https://github.com/dk-butsuri/keihan_signage)",
+                    snapshot_dir="/app/data/weather_snapshots")
             print(f"[{datetime.datetime.now().strftime('%H:%M:%S')}] Fetching weather warnings...")
             await asyncio.to_thread(_weather.update)
             if _weather.error:

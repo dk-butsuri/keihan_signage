@@ -218,10 +218,11 @@ def summarize(views: Sequence, now: datetime.datetime) -> dict:
 class WeatherWatcher:
     """pyjmaxml の Tracker を回し、最後にそろった結果を保つ。update() は別スレッドから呼ぶ。"""
 
-    def __init__(self, areas: Iterable[str], user_agent: str):
+    def __init__(self, areas: Iterable[str], user_agent: str, snapshot_dir: Optional[str] = None):
         from pyjmaxml import Tracker
         self.areas = list(areas)
-        self.tracker = Tracker(self.areas, user_agent=user_agent)
+        # 解析前の HTTP 応答をそのまま残す（別のコンテナで update() 1回分をオフライン再生できる）
+        self.tracker = Tracker(self.areas, user_agent=user_agent, snapshot_dir=snapshot_dir)
         self.summary: Optional[dict] = None
         self.last_success: Optional[datetime.datetime] = None
         self.error: Optional[str] = None
