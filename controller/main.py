@@ -20,6 +20,7 @@ except ImportError:
     from controller import program as programs
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -485,6 +486,15 @@ async def service_worker():
 @app.get("/admin", response_class=HTMLResponse)
 async def admin(request: Request):
     return templates.TemplateResponse("admin.html", {"request": request})
+
+
+@app.get("/admin/program", response_class=HTMLResponse)
+async def admin_program(request: Request):
+    return templates.TemplateResponse("program.html", {"request": request, "build": versions.build})
+
+
+# 他のルートより前に置く必要はない（/static で始まるパスは他のどのルートにも当たらない）
+app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 
 
 @app.get("/api/version")

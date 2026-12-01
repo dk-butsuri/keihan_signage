@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>番組 · 京阪サイネージ</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&amp;display=swap">
+<link rel="stylesheet" href="/static/program.css?v={{ build }}">
+</head>
+<body>
+<header><div class="bar">
+  <h1>京阪サイネージ 番組</h1>
+  <nav class="links"><a href="/admin">管理</a><a href="/admin/program" class="current">番組</a><a href="/" target="_blank" rel="noopener">サイネージを開く ↗</a></nav>
+</div></header>
+
+<div class="wrap" id="locked" hidden>
+  <section class="card"><h2>ログインが必要です</h2><p class="note" style="margin:0">番組ページは管理用パスワードでログインしてから使います。<a href="/admin">管理ページ</a>でログインしてください。</p></section>
+</div>
+
+<div class="wrap" id="app" hidden>
+  <section class="card top">
+    <h2>番組</h2>
+    <span class="chip" id="chip">確認中</span>
+    <span class="msg" id="msg" role="status"></span>
+    <div class="btns">
+      <button class="btn" id="undo" disabled>元に戻す</button>
+      <button class="btn" id="discard" disabled>下書きを捨てる</button>
+      <button class="btn primary" id="publish" disabled>公開</button>
+    </div>
+  </section>
+
+  <div class="layout">
+    <section class="card palette" id="palette"><h2>画面</h2><div class="palette-list" id="palette-list"></div><p class="note">ドラッグして表に置く</p></section>
+    <section class="card" id="weekcard">
+      <div class="tabs" id="tabs" role="tablist"></div>
+      <div class="week">
+        <div class="heads" id="heads"></div>
+        <div class="hours" id="hours"></div>
+        <div class="cols" id="cols"></div>
+      </div>
+      <div class="legend" id="legend"></div>
+    </section>
+    <section class="card side" id="side"></section>
+  </div>
+
+  <section class="card" id="decor">
+    <div class="decor-head"><h2>装飾</h2><label>強制：<select id="override" aria-label="装飾の強制"></select></label></div>
+    <div class="year" id="year"></div>
+    <div id="decor-pop-slot"></div>
+    <p class="note">帯の端をドラッグして期間を変える</p>
+  </section>
+</div>
+<script src="/static/program.js?v={{ build }}"></script>
+</body>
+</html>

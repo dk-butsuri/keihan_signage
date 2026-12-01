@@ -401,11 +401,16 @@ docker compose up -d --no-deps transit controller
 | `GET /` | サイネージ表示画面 |
 | `GET /demo` | 過去の実データを再生するデモ |
 | `GET /admin` | 管理画面 |
+| `GET /admin/program` | 番組ページ（番組表の編集。HTML は `controller/templates/program.html`、JS・CSS は `controller/static/` を `/static/` で配る） |
 | `GET /api/mode` | 現在のモードを取得 |
 | `POST /api/mode` | モードを手動変更（要 Bearer トークン） |
 | `GET /api/mode/stream` | モード変更を SSE でストリーミング |
-| `GET /api/schedule` | スケジュール取得 |
-| `PUT /api/schedule` | スケジュール更新（要 Bearer トークン） |
+| `GET /api/program` | 番組表（公開中・下書き・差分の有無・画面と装飾の一覧） |
+| `PUT /api/program/draft`・`DELETE /api/program/draft` | 下書きの保存（検証に通らなければ 400 と日本語の理由）・下書きを捨てる（要 Bearer トークン） |
+| `POST /api/program/publish` | 下書きを検証して公開し、すぐ端末へ配信する（要 Bearer トークン） |
+| `GET /api/program/at?at=YYYY-MM-DDTHH:MM&source=draft\|published` | その時刻に何が出るか |
+| `GET /api/program/day?date=YYYY-MM-DD&source=draft\|published` | その日の 0〜24時を、結果が同じ区間にまとめたもの（と装飾） |
+| `POST /api/override`・`DELETE /api/override` | 手動の切り替え（`{"show": [...], "minutes": 60}`）と解除（要 Bearer トークン） |
 | `GET /api/time` | サーバーの時刻（ホストは NTP で同期済み） |
 | `POST /api/auth` | 管理用パスワードの確認（正しければ 204） |
 | `GET /api/displays` | 表示端末の接続数（`/api/mode/stream` に `client=admin` を付けずにつないでいるもの） |
@@ -415,54 +420,51 @@ docker compose up -d --no-deps transit controller
 | `GET /transit/...` | transit サービスへのプロキシ |
 | `GET /clock/...` | 時計の画面（`CLOCK_URL`、既定は transit の `/clock/`）へのプロキシ |
 
-### 手動モード変更
+### 手動の切り替え
 
 ```bash
-curl -X POST http://localhost:8880/api/mode \
+curl -X POST http://localhost:8880/api/override \
   -H "Authorization: Bearer <ADMIN_TOKEN>" \
   -H "Content-Type: application/json" \
-  -d '{"mode": "clock", "override_minutes": 60}'
+  -d '{"show": [{"screen": "clock"}], "minutes": 60}'
 ```
 
-`override_minutes`（デフォルト: 60）の間、スケジュールによる自動切替を抑制します。
+`minutes`（既定 60）の間、番組表より優先して `show` を出します。解除は `DELETE /api/override`。古い管理画面向けの `POST /api/mode`（`{"mode": "clock", "override_minutes": 60}`）も同じ手動の切り替えとして残してあります。手動の切り替え中も割り込み（後述）は効きます。
 
-## スケジュール設定
+## 番組表
 
-`controller_data/schedule.json` で時刻ごとのモードを設定します。
+「いつ・何を出すか」は `controller_data/program.json`（公開中。端末が見るのはこれだけ）と `controller_data/program.draft.json`（番組ページの編集中）にあります。形と規則の正本は `docs/program-plan.md` の6章、検証と評価は `controller/program.py` です。
 
-```json
-{
-  "default_mode": "transit",
-  "rules": [
-    {"time": "07:30", "mode": "transit"},
-    {"time": "18:30", "mode": "clock"}
-  ]
-}
-```
+- **いつもの1週間**: 月〜日 × 0〜24時（5分刻み）に画面のブロックを置いたもの。ブロックの `show` は出す画面の並びで、1つなら固定、2つ以上なら秒数つきのローテーションです。どのブロックにも入らない時間は `usual.background` の画面です。
+- **特別な期間**: 名前と日付（その年だけの `YYYY-MM-DD`、または毎年の `MM-DD`）を持ち、期間の中にもブロックを置けます。期間のブロックが無い時間は透明で、下のいつもの1週間がそのまま効きます。期間が重なったときは日数の短いものが優先です。
+- **装飾**: 季節の装飾（後述）ごとに期間と「出す」のオンオフ、全体の強制（`override`: 番組どおり・出さない・装飾名）。transit に新しい装飾のフォルダが増えると、`meta.json` の期間で `items` の末尾に自動で足されます。
+- 公開前の下書きは何度でも保存でき、「公開」で検証に通ったものだけが `program.json` に写って端末へ配信されます。最初の起動で `program.json` が無いときは、旧い `schedule.json`・`season.json` から1回だけ作ります（以後それらは読みません）。
 
-`rules` は時刻の昇順で評価され、現在時刻以前の最後のルールが適用されます。
-スケジュールは 30 秒ごとに確認されます。
+### 割り込みとローテーション
 
-## モード切替の仕組み
+- 割り込み（`interrupt`）は番組表より優先する、コードで決めた条件です。京阪が見合わせ時の画面になっているとき（`suspended`）、気象警報があるとき（`weather`）、京阪の運行情報があるとき（`keihan`）。いまの `show` に交通情報の系統（manifest の `transit`）の画面が含まれていれば、`show` をその画面1つに固定します。
+- 列車とバスがどちらもオフなら交通情報は時計に、片方だけなら `board-bus` / `board-train` に置き換えます（`_transit_view()`）。
+- `show` が2つ以上なら、端末は `/api/time` で合わせたサーバー時刻（ミリ秒）を 1周の長さで割った余りで、どの画面を出すかを決めます。どの端末でも同じ時刻に同じ画面が出ます。交通情報の系統の画面を含むローテーションは、毎時 59分40秒〜00分20秒（時報）のあいだ交通情報に固定します。
+- 配信（`/api/mode` と `/api/mode/stream`）は `show`・`interrupt`・`program_source`（どの期間・ブロックから来たか）・`screens`・`season` を載せます。端末（`display.html`）は `show` だけを見ます。
 
-```
-schedule_loop（30秒ごと）
-    │ スケジュール評価
-    ▼
-broadcast_status
-    │ SSE プッシュ（mode・screen・screens・features・season ほか）
-    ▼
-display.html（クライアント）─── status.screen と status.screens の manifest に従って iframe を切替
-```
+### 番組ページの使い方（`/admin/program`）
 
-管理画面からの手動変更も同じ `broadcast_status` を経由して SSE で配信されます。端末は `status.screen` の画面を、manifest の `entry` で開きます。切り替えの手順と画面側の約束は「画面パッケージ」「器と画面の合図」の節にあります。
+`/admin` と同じ管理用パスワードでログインします（未ログインだと `/admin` へのリンクだけが出ます）。画面は、左に出せる画面の並び、中央に週の表、右に「この時刻の画面」、下に装飾の帯です。編集は下書きに0.8秒ごとに自動保存され、上の帯の「公開」で端末に出ます。
+
+- **タブ**: 「いつもの1週間」と期間ごとのタブ。「＋」で期間を作り、選んでいる期間の「…」から名前・期間の変更と削除。期間のタブでは、いつもの1週間が薄く透けて見えます。
+- **ブロックを作る**: 表の空いている所を縦にドラッグして離すと画面を選ぶ一覧が出ます（横にも動かすと複数の曜日にまたがります）。左の画面の絵を空いている所へ落とすと、そこから1時間のブロックになります。
+- **ブロックを直す**: 上下の端のドラッグで始まり・終わり、真ん中のドラッグで時刻と曜日を動かします（5分刻み）。ブロックの上へ絵を落とすと、左半分で「置き換える」、右半分で「交互に足す」。押して選ぶと右がブロックの編集になり、曜日・時刻の入力と、出すものを横に並べたフィルム（幅が秒数に比例。区切りのドラッグで秒数、絵のドラッグで順番、「×」で外す、絵を落として足す）を使えます。`Delete` キーか「消す」で消します。重なった別のブロックは、重なった部分が削られます。
+- **戻す**: 「元に戻す」（`Ctrl+Z`）は直前50回までの変更を戻します。「下書きを捨てる」で公開中の番組に戻します。
+- **確かめる**: 何も選んでいないとき、右には表の上のポインタの曜日・時刻（無ければいまの日時）に出る画面が出ます（`/api/program/at` に下書きで聞きます）。
+- **装飾**: 下の帯で、装飾の棒の端のドラッグで期間、真ん中のドラッグで長さを保って移動。棒を押すと小さな窓で月日と「出す」を変えられます。右上の「強制」で番組表を無視して出す・出さないを決めます。
+- 確認は `tests/test_program_page.cjs`（試験用の controller を相手にするので、手順はファイルの先頭に書いてあります）。
 
 ## 季節の装飾
 
 クリスマスなどの装飾は、交通情報の画面（`templates/minimal/index.html`）の上に重ねて出します。画面ごとに別の HTML は作りません。
 
 - 装飾1つはフォルダ1つ（`templates/seasons/<名前>/`）で、`theme.js`・`theme.css`・`meta.json` を置きます。`meta.json` は管理画面での名前と、管理画面で変えていないときの期間です（`{"label": "バレンタイン", "from": "02-07", "to": "02-14"}`。期間は月日で書き、毎年そのまま使います）。
-- どの装飾を出すかは controller が決めます。transit は `/api/status` の `seasons` に `meta.json` の一覧を載せ、controller は30秒ごとの見合わせの確認のついでにそれを読みます。管理画面の「季節の装飾」で期間を変えると `controller_data/season.json` に残り、そちらが `meta.json` より優先します。一覧に無い装飾（フォルダを消したもの）は、保存してあっても出しません。`override` は `null` なら期間どおり、`"off"` なら出さない、装飾の名前ならそれを出し続けます（`GET` / `PUT /api/season`）。
+- どの装飾を出すかは controller が番組表（上の「装飾」）から決めます。transit は `/api/status` の `seasons` に `meta.json` の一覧（名前と、番組表に載っていない装飾の初期の期間）を載せ、controller は30秒ごとの見合わせの確認のついでにそれを読みます。期間と強制（`override`）は番組ページの装飾の帯で変え、`program.json` に残ります。一覧に無い装飾（フォルダを消したもの）は、番組表に残っていても出しません。
 - 結果は `/api/mode` とその配信の `season` に入ります。端末（`display.html`）は中の画面に `postMessage` で知らせるので、読み込み直さずに切り替わります。端末の外で開いた画面（管理画面の縮小表示など）は、自分で `/api/mode` を聞きに行きます。
 - 画面の側は `templates/minimal/seasonal.js` が受け取り、そのフォルダの `theme.css` と `theme.js` を読み込みます（transit の `seasons.py` が `/assets/seasons/...` で配ります。配るのは `.js .css .svg .png .webp` だけで、`meta.json` は配りません）。
 - 装飾は `#screen` の中の2枚の層（文字の後ろ・文字の前）に描きます。`seasonal.js` は、装飾を見せてよいときだけ `html` に `data-season-visible` を付けます。見合わせ時の画面、警報（レベル3以上）、起動の組み上げ、時報のあいだは外れ、層は消えます。
