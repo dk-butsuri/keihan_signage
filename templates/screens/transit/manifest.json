@@ -12,5 +12,6 @@
   },
   "outros": [],
   "features": "reload",
-  "transit": true
+  "transit": true,
+  "thumb": "thumb.jpg"
 }

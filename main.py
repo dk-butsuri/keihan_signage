@@ -849,6 +849,7 @@ async def get_status():
             "enabled": features.get("delays", True),
             "last_success": iso(_last_delay_success),
             "affected": len(latest_delay_data),
+            "keihan_affected": any(d.line.startswith("京阪") for d in latest_delay_data),
             "error": latest_delay_error,
             "interval_seconds": _cfg.get("intervals", {}).get("delay_seconds"),
         },

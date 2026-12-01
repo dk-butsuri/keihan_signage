@@ -69,6 +69,33 @@ def test_status_carries_the_catalog(monkeypatch):
     client.close()
 
 
+def test_every_screen_has_a_thumbnail_that_is_served():
+    client = TestClient(main.app)
+    for item in screens.catalog():
+        assert item["thumb"] == "thumb.jpg"
+        response = client.get(f"/screens/{item['id']}/thumb.jpg")
+        assert response.status_code == 200 and response.headers["content-type"] == "image/jpeg" and response.content[:2] == b"\xff\xd8"
+    client.close()
+
+
+def test_thumb_must_name_a_jpg_in_the_folder(tmp_path, monkeypatch):
+    _write(tmp_path, monkeypatch, "good", {**GOOD, "thumb": "thumb.jpg"})
+    (tmp_path / "good" / "thumb.jpg").write_bytes(b"x")
+    for name, thumb in (("missing", "nothere.jpg"), ("dir", "../good/thumb.jpg"), ("png", "thumb.png"), ("number", 1)):
+        _write(tmp_path, monkeypatch, name, {**GOOD, "thumb": thumb})
+    assert [item["id"] for item in screens.catalog()] == ["good"] and screens.catalog()[0]["thumb"] == "thumb.jpg"
+
+
+def test_status_says_whether_a_keihan_line_is_affected(monkeypatch):
+    monkeypatch.setattr(main, "_cfg", {"trains": {}, "features": {}, "buses": {}, "weather": {}}, raising=False)
+    client = TestClient(main.app)
+    monkeypatch.setattr(main, "latest_delay_data", [main.DelayInfo(line="JR京都線", status="遅延", detail="")])
+    assert client.get("/api/status").json()["delays"]["keihan_affected"] is False
+    monkeypatch.setattr(main, "latest_delay_data", [main.DelayInfo(line="JR京都線", status="遅延", detail=""), main.DelayInfo(line="京阪本線", status="遅延", detail="")])
+    assert client.get("/api/status").json()["delays"]["keihan_affected"] is True
+    client.close()
+
+
 def test_screen_files_are_served_only_for_existing_names(tmp_path, monkeypatch):
     _write(tmp_path, monkeypatch, "demo", GOOD)
     (tmp_path / "demo" / "index.html").write_text("<p>hi</p>", encoding="utf-8")
@@ -99,9 +126,8 @@ def wired(monkeypatch):
     ("transit", False, False, False, "clock"),
     ("clock", False, True, False, "clock"),
 ])
-def test_controller_screen_follows_mode_and_features(wired, monkeypatch, mode, trains, buses, suspended, expected):
-    monkeypatch.setattr(controller, "current_mode", mode)
-    monkeypatch.setattr(controller, "manual_override_until", None)
+def test_controller_screen_follows_mode_and_features(wired, monkeypatch, show_screen, mode, trains, buses, suspended, expected):
+    show_screen(mode)
     monkeypatch.setattr(controller, "keihan_suspended", suspended)
     monkeypatch.setattr(controller, "_features", lambda: {"trains": trains, "buses": buses, "delays": True, "weather": True})
     status = controller._mode_status()

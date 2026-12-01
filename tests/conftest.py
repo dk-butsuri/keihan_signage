@@ -32,3 +32,24 @@ def eta_on_mock_trains(monkeypatch):
         return real(train, station, **kwargs)
 
     monkeypatch.setattr(main, "estimate_arrival", wired)
+
+
+def program_showing(screen):
+    """いつでも screen を出す番組表（controller のテスト用）"""
+    return {"version": 2, "usual": {"background": [{"screen": screen}], "blocks": []}, "periods": [],
+            "decorations": {"items": [], "override": None, "known": []}}
+
+
+@pytest.fixture
+def show_screen(monkeypatch):
+    """controller に画面の一覧と「いつでもこの画面」の番組表を持たせる。使い方: show_screen('transit')"""
+    import screens
+    from controller import main as controller
+
+    def apply(screen):
+        monkeypatch.setattr(controller, "screen_catalog", screens.catalog())
+        monkeypatch.setattr(controller, "program", program_showing(screen))
+        monkeypatch.setattr(controller, "manual_override", None)
+        monkeypatch.setattr(controller, "transit_state", {"weather_warnings": 0, "keihan_affected": False})
+
+    return apply

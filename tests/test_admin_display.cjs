@@ -22,8 +22,10 @@ const path=require('node:path');
         let status={now,trains:{enabled:true,last_success:now,position_created_at:now,active:30,error:null,suspended:false,forced:false,unreliable_ratio:0.1,interval_seconds:60},
             buses:{enabled:true,last_success:now,count:6,error:null,interval_seconds:60},
             delays:{enabled:true,last_success:now,affected:2,error:null,interval_seconds:600}};
-        let schedule={default_mode:'transit',rules:[{time:'18:30',mode:'clock'}]};
-        let savedConfig, modeRequest, transitUp=true;
+        const entryOf=id=>M[id].entry;
+        const view=(ids,extra={})=>({show:ids.map(id=>({screen:id,entry:entryOf(id)})),screen:ids[0],screens:M,source:'schedule',override_until:null,
+            program_source:{kind:'usual',id:null,block:'b-000001'},interrupt:null,transit_disabled:false,transit_view:'full',...extra});
+        let savedConfig, modeRequest, clearRequest=false, transitUp=true;
         const authed=request=>request.headers()['authorization']==='Bearer secret';
         await page.route('http://admin.test/**',route=>{
             const request=route.request(),pathname=new URL(request.url()).pathname,method=request.method();
@@ -35,12 +37,11 @@ const path=require('node:path');
                 if(!authed(request))return route.fulfill({status:401,json:{detail:'Unauthorized'}});
                 savedConfig=JSON.parse(request.postData());return route.fulfill({json:{ok:true,reloaded:true}});
             }
-            if(pathname==='/api/schedule'&&method==='PUT'){schedule=JSON.parse(request.postData());return route.fulfill({json:schedule});}
-            if(pathname==='/api/schedule')return route.fulfill({json:schedule});
-            if(pathname==='/api/mode'&&method==='POST'){modeRequest=JSON.parse(request.postData());return route.fulfill({json:{mode:modeRequest.mode,screen:modeRequest.mode,screens:M,source:'manual',override_until:new Date(Date.now()+3600e3).toISOString()}});}
-            if(pathname==='/api/mode')return route.fulfill({json:{mode:'transit',screen:'transit',screens:M,source:'schedule',override_until:null}});
+            if(pathname==='/api/override'&&method==='POST'){modeRequest=JSON.parse(request.postData());return route.fulfill({json:view(modeRequest.show.map(e=>e.screen),{source:'manual',override_until:new Date(Date.now()+3600e3).toISOString()})});}
+            if(pathname==='/api/override'&&method==='DELETE'){clearRequest=true;return route.fulfill({json:view(['transit'])});}
+            if(pathname==='/api/program')return route.fulfill({json:{published:{periods:[{id:'p-000001',name:'冬休み前'}]},draft:{},dirty:false}});
+            if(pathname==='/api/mode')return route.fulfill({json:view(['transit'])});
             if(pathname==='/api/mode/stream')return route.fulfill({contentType:'text/event-stream',body:''});
-            if(pathname==='/api/season')return route.fulfill({json:{override:null,periods:[],active:null}});
             if(pathname==='/api/displays')return route.fulfill({json:{count:1,connected_since:[now]}});
             if(pathname==='/transit/api/status')return transitUp?route.fulfill({json:status}):route.fulfill({status:502,json:{detail:'Upstream unreachable'}});
             return route.fulfill({contentType:'text/html',body:'<body style="background:#123"></body>'});
@@ -50,33 +51,50 @@ const path=require('node:path');
         assert.match(await page.locator('#overall-text').textContent(),/正常/);
         assert.match(await page.locator('#status-list').textContent(),/1台が表示中/);
         assert.equal(await page.locator('#login-card').isVisible(),true);
-        assert.equal(await page.locator('#to-clock').isDisabled(),true,'controls are locked before login');
+        await page.waitForSelector('#override-buttons button');
+        assert.deepEqual(await page.locator('#override-buttons button').allTextContents(),['交通情報に切り替え','時計に切り替え'],'手動で選べる画面だけがボタンになる（測量の2画面は出ない）');
+        assert.equal(await page.locator('#override-buttons button').first().isDisabled(),true,'controls are locked before login');
 
         await page.locator('#token').fill('wrong');await page.locator('#login-form button').click();
         await page.waitForFunction(()=>document.getElementById('login-msg').textContent.includes('違います'));
         await page.locator('#token').fill('secret');await page.locator('#login-form button').click();
         await page.waitForSelector('#login-card',{state:'hidden'});
-        assert.equal(await page.locator('#to-clock').isDisabled(),false);
+        assert.equal(await page.locator('#override-buttons button').first().isDisabled(),false);
 
-        await page.locator('#to-clock').click();
+        await page.locator('#override-buttons button[data-screen=clock]').click();
         await page.waitForFunction(()=>document.getElementById('mode-name').textContent==='時計');
-        assert.deepEqual(modeRequest,{mode:'clock',override_minutes:60});
+        assert.deepEqual(modeRequest,{show:[{screen:'clock'}],minutes:60});
         assert.equal(await page.locator('#back-to-schedule').isVisible(),true);
+        assert.match(await page.locator('#mode-source').textContent(),/手動で切り替え中/);
+        assert.equal(await page.locator('#override-buttons button[data-screen=clock]').evaluate(b=>b.classList.contains('primary')),true);
+        await page.locator('#back-to-schedule').click();
+        await page.waitForFunction(()=>document.getElementById('mode-name').textContent==='交通情報');
+        assert.equal(clearRequest,true);
 
-        await page.evaluate(M=>applyMode({mode:'clock',screen:'clock',screens:M,scheduled_mode:'transit',transit_disabled:true,source:'schedule',override_until:null}),M);
-        assert.match(await page.locator('#mode-source').textContent(),/列車とバスがオフのため時計を表示中（オンに戻すと交通情報/);
+        // いま効いているもの
+        await page.evaluate(v=>applyMode(v),view(['transit']));
+        assert.match(await page.locator('#mode-source').textContent(),/効いているもの: いつもの1週間/);
+        await page.evaluate(v=>applyMode(v),view(['clock'],{program_source:{kind:'background',id:null,block:null}}));
+        assert.match(await page.locator('#mode-source').textContent(),/効いているもの: 塗っていない時間/);
+        assert.equal(await page.locator('#mode-name').textContent(),'時計');
+        await page.evaluate(v=>applyMode(v),view(['transit','clock'],{program_source:{kind:'period',id:'p-000001',block:'b-000002'}}));
+        await page.waitForFunction(()=>document.getElementById('mode-source').textContent.includes('期間「冬休み前」'));
+        assert.equal(await page.locator('#mode-name').textContent(),'交通情報 ⇄ 時計');
+        assert.match(await page.locator('#mode-source').textContent(),/時計に合わせて交互に出しています/);
+        assert.equal(await page.locator('#preview-note').textContent(),'縮小表示は最初の画面');
+        await page.evaluate(v=>applyMode(v),view(['transit'],{interrupt:'weather'}));
+        assert.match(await page.locator('#mode-source').textContent(),/気象警報が出ているので、交通情報の画面に固定中/);
+        await page.evaluate(v=>applyMode(v),view(['clock'],{transit_disabled:true}));
+        assert.match(await page.locator('#mode-source').textContent(),/列車とバスがオフのため、交通情報は時計に置き換えています/);
         assert.equal(await page.locator('#preview-frame').getAttribute('src'),'/clock/');
         assert.equal(await page.locator('#preview-note').textContent(),'');
-        await page.evaluate(M=>applyMode({mode:'transit',screen:'board-bus',screens:M,scheduled_mode:'transit',transit_disabled:false,transit_view:'bus',source:'schedule',override_until:null}),M);
+        await page.evaluate(v=>applyMode(v),view(['board-bus'],{transit_view:'bus'}));
         assert.match(await page.locator('#mode-source').textContent(),/バスだけオンのため「バス「測量」」で表示中/);
         assert.equal(await page.locator('#preview-frame').getAttribute('src'),'/transit/board/bus/');
-        await page.evaluate(M=>applyMode({mode:'transit',screen:'transit',screens:M,scheduled_mode:'transit',transit_disabled:false,transit_view:'full',source:'schedule',override_until:null}),M);
+        await page.evaluate(v=>applyMode(v),view(['transit']));
         assert.equal(await page.locator('#preview-frame').getAttribute('src'),'/transit/?motion=off');
         assert.equal(await page.locator('#preview-note').textContent(),'端末と同じ画面を縮小して表示');
-
-        await page.locator('#rule-time').fill('07:30');await page.locator('#add-rule').click();
-        await page.waitForFunction(()=>document.getElementById('rules').children.length===2);
-        assert.deepEqual(schedule.rules.map(r=>r.time).sort(),['07:30','18:30']);
+        assert.equal(await page.locator('#schedule-card,#season-card').count(),0,'切り替えの予定と季節の装飾のカードは外した');
 
         assert.equal(await page.locator('#save-config').isDisabled(),true,'nothing to save before an edit');
         await page.locator('#b-stop').fill('駅 "東口"');
@@ -122,7 +140,7 @@ const path=require('node:path');
         await page.setViewportSize({width:390,height:844});
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'no horizontal scroll on a phone');
         assert.deepEqual(errors,[]);
-        console.log('Admin dashboard: status summary, login lock, mode switch, schedule edit, config save keeps unexposed settings, failure states.');
+        console.log('Admin dashboard: status summary, login lock, mode switch and what is in effect, config save keeps unexposed settings, failure states.');
     } finally {
         await browser.close();
     }

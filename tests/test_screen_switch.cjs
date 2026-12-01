@@ -31,7 +31,7 @@ addEventListener('message',e=>{
             if(p==='/')return route.fulfill({contentType:'text/html',body:display});
             const match=p.match(/^\/s\/(\w)\/$/);
             if(match)return route.fulfill({contentType:'text/html',body:stub(match[1])});
-            if(p==='/api/mode')return route.fulfill({contentType:'application/json',body:JSON.stringify({mode:'transit',screen:'a',screens})});
+            if(p==='/api/mode')return route.fulfill({contentType:'application/json',body:JSON.stringify({show:[{screen:'a'}],screens})});
             if(p==='/api/mode/stream')return route.fulfill({contentType:'text/event-stream',body:': keepalive\n\n'});
             return route.fulfill({status:200,contentType:'application/json',body:'{}'});
         });

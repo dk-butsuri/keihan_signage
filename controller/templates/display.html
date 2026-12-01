@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>サイネージ</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@300;400;500;700&amp;display=swap"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0B0B0C}iframe{width:100%;height:100%;border:0;display:block}iframe.next{position:fixed;inset:0;opacity:0;pointer-events:none}[hidden]{display:none!important}#reconnecting-screen{position:fixed;inset:0;z-index:9999;background:#0B0B0C;overflow:hidden}#reconnecting-content{position:absolute;left:0;top:0;transform-origin:top left}@keyframes spin{to{transform:rotate(360deg)}}.attempt{display:flex;align-items:center;gap:20px;height:34px;font-size:19px;line-height:1}.attempt-detail{color:#A1A1A6;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1}
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>サイネージ</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@300;400;500;700&amp;display=swap"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0B0B0C}iframe{width:100%;height:100%;border:0;display:block}iframe.next,iframe.rot{position:fixed;inset:0;opacity:0;pointer-events:none}[hidden]{display:none!important}#reconnecting-screen{position:fixed;inset:0;z-index:9999;background:#0B0B0C;overflow:hidden}#reconnecting-content{position:absolute;left:0;top:0;transform-origin:top left}@keyframes spin{to{transform:rotate(360deg)}}.attempt{display:flex;align-items:center;gap:20px;height:34px;font-size:19px;line-height:1}.attempt-detail{color:#A1A1A6;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1}
 #clock-time, #clock-seconds { display:inline-flex; flex-shrink:0; letter-spacing:0; white-space:nowrap; }
 .clock-digit { display:inline-block; flex:0 0 .58em; width:.58em; text-align:center; }
 .clock-separator { display:inline-block; flex:0 0 .22em; width:.22em; text-align:center; }
@@ -78,7 +78,9 @@ window.addEventListener('resize',scaleScreen);scaleScreen();
 // currentScreen は出そうとしている画面、shownScreen は #f に実際に出ている画面（切り替えの途中だけ違う）
 var screens = {};
 var currentScreen = null, shownScreen = null;
-var currentPath = '/transit/';
+var currentItem = null, shownItem = null;
+// currentPath は画面の entry（死活確認の宛先）、currentUrl は素材の印まで付けた実際の URL
+var currentPath = '/transit/', currentUrl = '/transit/';
 const SWITCH_LIMIT_MS=20000, OUTRO_LIMIT_MS=8000, READY_LIMIT_MS=15000, LEFT_LIMIT_MS=3000, FADE_MS=600, LOAD_SETTLE_MS=300;
 var pending = null;
 function directSwitch() {
@@ -88,13 +90,25 @@ function cancelSwitch() {
     if(!pending)return;
     for(const timer of pending.timers)clearTimeout(timer);
     pending.frame.remove();pending=null;
-    currentScreen=shownScreen;currentPath=shownScreen?screens[shownScreen].entry:currentPath;
+    currentScreen=shownScreen;currentItem=shownItem;
+    if(shownScreen){currentPath=screens[shownScreen].entry;currentUrl=urlFor(shownScreen,shownItem,'');}
 }
-function openNext(id, query) {
+// 画面の URL。query は ?enter=hold など、素材は ?item=<素材id> で渡す（entry は / で終わる）
+function urlFor(id, item, query) {
+    const params=[];
+    if(query)params.push(query.replace(/^\?/,''));
+    if(item)params.push('item='+encodeURIComponent(item));
+    return screens[id].entry+(params.length?'?'+params.join('&'):'');
+}
+function tagFrame(frame, id, item) {
+    frame.dataset.screen=id;frame.dataset.key=id+'|'+(item||'');
+}
+function openNext(id, query, item) {
     const frame=document.createElement('iframe');
-    frame.className='next';frame.setAttribute('aria-hidden','true');frame.src=screens[id].entry+query;
+    frame.className='next';frame.setAttribute('aria-hidden','true');frame.src=urlFor(id,item,query);
+    tagFrame(frame,id,item);
     $('f').after(frame);
-    pending={id,frame,timers:[],outro:false,swapped:false};
+    pending={id,item:item||null,frame,timers:[],outro:false,swapped:false};
     return frame;
 }
 function later(callback, ms) {
@@ -104,18 +118,18 @@ function later(callback, ms) {
 // 次の画面を表に出す。今の iframe を消し、次の iframe を表の #f にする
 function swapIn() {
     if(!pending)return null;
-    const {id,frame,timers}=pending;pending=null;timers.forEach(clearTimeout);
+    const {id,item,frame,timers}=pending;pending=null;timers.forEach(clearTimeout);
     const old=$('f');old.removeAttribute('id');
     frame.id='f';frame.className='';frame.style.transition='';frame.style.opacity='';frame.removeAttribute('aria-hidden');old.remove();
-    shownScreen=id;
+    shownScreen=id;shownItem=item;
     return frame;
 }
 function sendTo(frame, message) {
     frame?.contentWindow?.postMessage(message,location.origin);
 }
 // 専用演出: 次の画面を裏で読み込み、準備ができたら今の画面に後半（outro）を流させ、終わったら次の画面に登場（enter）させる
-function startSpecial(id, name) {
-    openNext(id,'?enter=hold&handoff='+encodeURIComponent(name));
+function startSpecial(id, name, item) {
+    openNext(id,'?enter=hold&handoff='+encodeURIComponent(name),item);
     pending.name=name;
     later(swapIn,SWITCH_LIMIT_MS);
 }
@@ -125,9 +139,9 @@ function releaseSpecial() {
     sendTo(pending.frame,{type:'signage:enter'});
 }
 // 汎用: 次の画面を裏で読み込み、準備ができてから入れ替える
-function startPlain(id) {
+function startPlain(id, item) {
     const next=screens[id],from=screens[shownScreen],hold=next.enter==='hold';
-    const frame=openNext(id,hold?'?enter=hold':'');
+    const frame=openNext(id,hold?'?enter=hold':'',item);
     pending.plain=true;
     const state=pending;
     const ready=()=>{
@@ -152,19 +166,21 @@ function startPlain(id) {
     later(ready,READY_LIMIT_MS);
     if(!hold)frame.addEventListener('load',()=>{if(pending===state)later(ready,LOAD_SETTLE_MS);});
 }
-function switchTo(id) {
-    if(!screens[id]||id===currentScreen)return;
+function switchTo(id, item) {
+    item=item||null;
+    if(!screens[id]||(id===currentScreen&&item===currentItem))return;
     cancelSwitch();
-    if(id===currentScreen)return;
+    if(id===currentScreen&&item===currentItem)return;
     const from=shownScreen,screen=screens[id];
-    const direct=from===null||directSwitch(),name=from&&!direct?screen.special[from]:null;
-    currentScreen=id;currentPath=screen.entry;
+    const direct=from===null||directSwitch(),name=from&&!direct&&!item&&!shownItem?screen.special[from]:null;
+    currentScreen=id;currentItem=item;currentPath=screen.entry;currentUrl=urlFor(id,item,'');
     if(typeof sendDisplayInfo==='function')setTimeout(sendDisplayInfo,0);
     if(direct) {
-        if($('f').getAttribute('src')!==currentPath)$('f').src=currentPath;
-        shownScreen=id;
-    } else if(name && screens[from].outros.includes(name))startSpecial(id,name);
-    else startPlain(id);
+        if($('f').getAttribute('src')!==currentUrl)$('f').src=currentUrl;
+        tagFrame($('f'),id,item);
+        shownScreen=id;shownItem=item;
+    } else if(name && screens[from].outros.includes(name))startSpecial(id,name,item);
+    else startPlain(id,item);
     lastOk=Date.now();firstFailure=null;failures=0;attempts=[];
     $('reconnecting-screen').hidden=true;
 }
@@ -186,6 +202,144 @@ window.addEventListener('message',event=>{
         releaseSpecial();
     }
 });
+// ローテーション（show が2つ以上）。時計に合わせて切り替えるので、どの端末でも同じ画面が同じ時刻に出る。
+// 汎用のフェードだけを使い、登場・退場・専用演出は使わない。画面ごとの iframe は残し、裏に回すときは opacity:0 にする
+const ROTATION_PRELOAD_MS=15000, ROTATION_READY_MS=15000, ROTATION_RELOAD_MS=30000, ROTATION_TICK_MS=100;
+var rotation = null;
+var clockOffset = 0;
+function serverNow() {
+    return Date.now()+clockOffset;
+}
+// 端末の時計はずれていることがあるので、controller の /api/time で合わせる。4回測って往復時間がいちばん短いものを使う
+async function syncClock() {
+    let best=null;
+    for(let i=0;i<4;i++) {
+        const started=Date.now(),abort=new AbortController(),timer=setTimeout(()=>abort.abort(),3000);
+        try {
+            const data=await (await fetch('/api/time',{cache:'no-store',signal:abort.signal})).json();
+            const ended=Date.now(),trip=ended-started;
+            if(typeof data.ts==='number'&&(best===null||trip<best.trip))best={trip,offset:data.ts*1000+trip/2-ended};
+        } catch(error) {}
+        clearTimeout(timer);
+        if(i<3)await new Promise(resolve=>setTimeout(resolve,200));
+    }
+    if(best){clockOffset=best.offset;if(rotation)rotationTick();}
+}
+function pinIndex(now) {
+    // 毎時 59分40秒〜00分20秒は、時報のために交通情報の系統の画面に固定する。分と秒は UTC でも JST でも同じ
+    const minute=Math.floor(now/60000)%60,second=Math.floor(now/1000)%60;
+    if(!((minute===59&&second>=40)||(minute===0&&second<20)))return -1;
+    return rotation.entries.findIndex(entry=>screens[entry.screen]?.transit);
+}
+function ensureRotationFrame(entry) {
+    let frame=rotation.frames[entry.key];
+    if(!frame) {
+        frame=document.createElement('iframe');
+        frame.className='rot';frame.setAttribute('aria-hidden','true');frame.style.opacity='0';
+        frame.src=urlFor(entry.screen,entry.item,'');
+        tagFrame(frame,entry.screen,entry.item);
+        frame.dataset.loadedAt=String(Date.now());
+        frame.addEventListener('load',()=>setTimeout(()=>{
+            frame.dataset.ready='1';
+            if(frame!==$('f'))sendTo(frame,{type:'signage:visible',visible:false});
+        },LOAD_SETTLE_MS));
+        document.body.append(frame);
+        rotation.frames[entry.key]=frame;
+    } else if(frame.dataset.ready!=='1'&&Date.now()-Number(frame.dataset.loadedAt)>ROTATION_RELOAD_MS) {
+        frame.dataset.loadedAt=String(Date.now());
+        frame.src=frame.getAttribute('src');
+    }
+    return frame;
+}
+function pruneRotationFrames() {
+    for(const [key,frame] of Object.entries(rotation.frames)) {
+        if(frame!==$('f')&&!rotation.entries.some(entry=>entry.key===key)){frame.remove();delete rotation.frames[key];}
+    }
+}
+function showRotationFrame(frame, entry) {
+    const old=$('f');
+    old.removeAttribute('id');frame.id='f';
+    frame.style.zIndex=String(++rotation.top);frame.style.transition='opacity '+FADE_MS+'ms';frame.style.opacity='1';
+    frame.removeAttribute('aria-hidden');
+    shownScreen=currentScreen=entry.screen;shownItem=currentItem=entry.item;
+    currentPath=screens[entry.screen].entry;currentUrl=frame.getAttribute('src');
+    sendTo(frame,{type:'signage:visible',visible:true});
+    if(typeof sendDisplayInfo==='function')setTimeout(sendDisplayInfo,0);
+    lastOk=Date.now();firstFailure=null;failures=0;attempts=[];
+    setTimeout(()=>{
+        if(old===$('f'))return;
+        old.style.transition='';old.style.opacity='0';old.setAttribute('aria-hidden','true');
+        sendTo(old,{type:'signage:visible',visible:false});
+        if(rotation)pruneRotationFrames();
+    },FADE_MS);
+}
+function rotationTick() {
+    const state=rotation;
+    if(!state)return;
+    const now=serverNow(),position=((now%state.total)+state.total)%state.total;
+    let index=0,start=0;
+    while(index<state.entries.length-1&&position>=start+state.entries[index].ms){start+=state.entries[index].ms;index++;}
+    let begin=0;
+    const pin=pinIndex(now);
+    // 固定の始まり（59分40秒）の15秒前から、交通情報の系統の画面も読み込んでおく
+    const minute=Math.floor(now/60000)%60,second=Math.floor(now/1000)%60,pinSoon=(minute===59&&second>=25)||(minute===0&&second<20);
+    state.entries.forEach((entry,i)=>{
+        const until=((begin-position)%state.total+state.total)%state.total;
+        if(until<=ROTATION_PRELOAD_MS||i===index||i===pin||(pinSoon&&screens[entry.screen]?.transit))ensureRotationFrame(entry);
+        begin+=entry.ms;
+    });
+    const want=pin>=0?pin:index,instance=pin>=0?'pin':Math.floor(now/state.total)+':'+index;
+    if(instance!==state.instance) {
+        state.instance=instance;state.settled=false;
+        // 起動直後と固定の始まりは、準備ができ次第その場で出す。ふだんの番は、時刻に準備ができていなければその周は飛ばす
+        state.graceUntil=pin>=0||Date.now()-state.startedAt<ROTATION_READY_MS?Date.now()+ROTATION_READY_MS:0;
+    }
+    if(state.settled)return;
+    const entry=state.entries[want],frame=state.frames[entry.key];
+    if(frame&&frame===$('f'))state.settled=true;
+    else if(frame&&frame.dataset.ready==='1'){showRotationFrame(frame,entry);state.settled=true;}
+    else if(Date.now()>=state.graceUntil)state.settled=true;
+}
+function setRotation(show) {
+    const entries=show.map(entry=>({screen:entry.screen,item:entry.item||null,key:entry.screen+'|'+(entry.item||''),ms:Math.max(1,entry.seconds||10)*1000}));
+    const signature=JSON.stringify(entries.map(entry=>[entry.key,entry.ms]));
+    if(rotation&&rotation.signature===signature)return;
+    cancelSwitch();
+    const total=entries.reduce((sum,entry)=>sum+entry.ms,0);
+    if(rotation) {
+        Object.assign(rotation,{signature,entries,total,instance:null,startedAt:Date.now()});
+    } else {
+        rotation={signature,entries,total,frames:{},top:1,instance:null,startedAt:Date.now(),timer:setInterval(rotationTick,ROTATION_TICK_MS)};
+        const visible=$('f');
+        if(shownScreen===null) {
+            // 最初の読み込み: 最初の番の画面をそのまま開く
+            const position=((serverNow()%total)+total)%total;
+            let first=0,begin=0;
+            while(first<entries.length-1&&position>=begin+entries[first].ms){begin+=entries[first].ms;first++;}
+            const entry=entries[first];
+            currentScreen=shownScreen=entry.screen;currentItem=shownItem=entry.item;
+            currentPath=screens[entry.screen].entry;currentUrl=urlFor(entry.screen,entry.item,'');
+            visible.src=currentUrl;tagFrame(visible,entry.screen,entry.item);
+        }
+        visible.classList.add('rot');visible.style.opacity='1';visible.style.zIndex='1';
+        visible.dataset.ready='1';visible.dataset.loadedAt=String(Date.now());
+        rotation.frames[visible.dataset.key]=visible;
+    }
+    // 残ってきた画面が出ていれば、そのまま使う
+    const visible=$('f');
+    if(visible.dataset.key&&!rotation.frames[visible.dataset.key])rotation.frames[visible.dataset.key]=visible;
+    pruneRotationFrames();
+    rotationTick();
+}
+function stopRotation() {
+    if(!rotation)return;
+    clearInterval(rotation.timer);
+    const visible=$('f');
+    for(const frame of Object.values(rotation.frames))if(frame!==visible)frame.remove();
+    visible.classList.remove('rot');
+    visible.style.cssText='';visible.removeAttribute('aria-hidden');
+    rotation=null;
+}
 // 季節の装飾は controller が決める。画面（iframe）は読み込まれるたびに聞いてくるので答え、変わったら出ている画面に知らせる
 var currentSeason = null;
 function sendSeason(target) {
@@ -265,7 +419,7 @@ async function healthCheck() {
             const outageStart=firstFailure;
             lastOk=Date.now();firstFailure=null;failures=0;attempts=[];
             $('reconnecting-screen').hidden=true;
-            if(reconnecting){reportOutage(outageStart);cancelSwitch();$('f').src=currentPath;}
+            if(reconnecting){reportOutage(outageStart);cancelSwitch();$('f').src=currentUrl;}
         } else {
             let detail=response.statusText;
             try {const data=await response.json();if(typeof data.detail==='string')detail=data.detail;} catch(error) {if(controller.signal.aborted)throw error;}
@@ -332,17 +486,30 @@ function setFeatures(features) {
     const key=JSON.stringify(features), changed=currentFeatures!==null && key!==currentFeatures;
     currentFeatures=key;
     if (!changed || pending || !$('reconnecting-screen').hidden) return;
-    const mode=screens[shownScreen]?.features;
-    if (mode==='reload') $('f').src=currentPath;
-    else if (mode==='refresh') sendTo($('f'),{type:'signage:refresh'});
+    for (const frame of (rotation?Object.values(rotation.frames):[$('f')])) {
+        const mode=screens[frame.dataset.screen||shownScreen]?.features;
+        if (mode==='reload') frame.src=frame.getAttribute('src');
+        else if (mode==='refresh') sendTo(frame,{type:'signage:refresh'});
+    }
 }
 var currentVersion = '';
+var showSerial = 0, clockReady = syncClock();
+setInterval(syncClock,600000);
 function applyStatus(data) {
     currentVersion=data.version||currentVersion;
     checkBuild(data);setSeason(data.season);
     const path=currentPath;
     if(data.screens)screens=data.screens;
-    switchTo(data.screen);
+    // 配信の show に従う。1つなら固定、2つ以上ならローテーション。空のときは今のまま
+    const show=(Array.isArray(data.show)?data.show:[]).filter(entry=>screens[entry.screen]);
+    const wanted=++showSerial;
+    if(show.length>=2) {
+        // 時計を合わせてから始める（合わせる前に始めると、端末ごとに違う画面から始まる）
+        clockReady.then(()=>{if(wanted===showSerial)setRotation(show);});
+    } else if(show.length===1) {
+        stopRotation();
+        switchTo(show[0].screen,show[0].item);
+    }
     // 画面ごと切り替わったときは、新しい画面がいまの設定で読み込まれる
     if (currentPath!==path && data.features) currentFeatures=JSON.stringify(data.features);
     else setFeatures(data.features);

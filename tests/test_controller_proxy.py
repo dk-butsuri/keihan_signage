@@ -38,13 +38,13 @@ def test_playground_proxy_forwards_input_without_changing_live_mode(monkeypatch)
     client_type = httpx.AsyncClient
     monkeypatch.setattr(controller.httpx, 'AsyncClient', lambda **kwargs: client_type(
         transport=httpx.MockTransport(upstream), **kwargs))
-    mode = controller.current_mode
+    mode = controller.manual_override
     client = TestClient(controller.app)
     response = client.post('/demo/playground/evaluate', json={"train_delay": 12})
     assert response.status_code == 200 and response.headers['cache-control'] == 'no-store'
     assert received[0].method == 'POST' and received[0].url.path == '/demo/playground/evaluate'
     assert received[0].read() == b'{"train_delay":12}'
-    assert controller.current_mode == mode
+    assert controller.manual_override == mode
     client.close()
 
 
@@ -67,13 +67,13 @@ def test_demo_proxy_preserves_path_and_does_not_change_mode(path, upstream_path,
     client_type = httpx.AsyncClient
     monkeypatch.setattr(controller.httpx, 'AsyncClient', lambda **kwargs: client_type(
         transport=httpx.MockTransport(upstream), **kwargs))
-    mode = controller.current_mode
+    mode = controller.manual_override
     client = TestClient(controller.app)
     response = client.get(path + '?sample=delay')
     assert response.status_code == 200
     assert received[0].url.path == upstream_path
     assert received[0].url.params['sample'] == 'delay'
-    assert controller.current_mode == mode
+    assert controller.manual_override == mode
     client.close()
 
 
@@ -83,12 +83,11 @@ def test_demo_proxy_preserves_path_and_does_not_change_mode(path, upstream_path,
     ({'trains': True, 'buses': False}, 'transit'),
     ({'trains': False}, 'transit'),  # 書かれていないバスはオン
 ])
-def test_mode_is_clock_when_trains_and_buses_are_off(features, expected, tmp_path, monkeypatch):
+def test_mode_is_clock_when_trains_and_buses_are_off(features, expected, tmp_path, monkeypatch, show_screen):
     config = tmp_path / 'config.yml'
     config.write_text(yaml.safe_dump({'features': features}), encoding='utf-8')
     monkeypatch.setattr(controller, 'CONFIG_FILE', config)
-    monkeypatch.setattr(controller, 'current_mode', 'transit')
-    monkeypatch.setattr(controller, 'manual_override_until', None)
+    show_screen('transit')
     client = TestClient(controller.app)
     status = client.get('/api/mode').json()
     assert status['mode'] == expected
@@ -97,13 +96,12 @@ def test_mode_is_clock_when_trains_and_buses_are_off(features, expected, tmp_pat
     client.close()
 
 
-def test_saving_config_with_trains_and_buses_off_switches_displays_to_clock(tmp_path, monkeypatch):
+def test_saving_config_with_trains_and_buses_off_switches_displays_to_clock(tmp_path, monkeypatch, show_screen):
     config = tmp_path / 'config.yml'
     config.write_text('features:\n  trains: true\n  buses: true\n', encoding='utf-8')
     monkeypatch.setattr(controller, 'CONFIG_FILE', config)
     monkeypatch.setattr(controller, 'ADMIN_TOKEN', 'secret')
-    monkeypatch.setattr(controller, 'current_mode', 'transit')
-    monkeypatch.setattr(controller, 'manual_override_until', None)
+    show_screen('transit')
     client_type = httpx.AsyncClient
     monkeypatch.setattr(controller.httpx, 'AsyncClient', lambda **kwargs: client_type(
         transport=httpx.MockTransport(lambda request: httpx.Response(200)), **kwargs))
@@ -127,12 +125,11 @@ def test_saving_config_with_trains_and_buses_off_switches_displays_to_clock(tmp_
     ({'trains': True, 'buses': False}, True, 'full'),  # 見合わせ時の画面はいつもの画面で出す
     ({'trains': False, 'buses': True}, True, 'full'),
 ])
-def test_transit_view_uses_board_when_only_one_is_on(features, suspended, expected, tmp_path, monkeypatch):
+def test_transit_view_uses_board_when_only_one_is_on(features, suspended, expected, tmp_path, monkeypatch, show_screen):
     config = tmp_path / 'config.yml'
     config.write_text(yaml.safe_dump({'features': features}), encoding='utf-8')
     monkeypatch.setattr(controller, 'CONFIG_FILE', config)
-    monkeypatch.setattr(controller, 'current_mode', 'transit')
-    monkeypatch.setattr(controller, 'manual_override_until', None)
+    show_screen('transit')
     monkeypatch.setattr(controller, 'keihan_suspended', suspended)
     status = controller._mode_status()
     assert status['mode'] == 'transit' and status['transit_view'] == expected
@@ -164,7 +161,7 @@ def test_status_carries_features_so_display_can_reload(tmp_path, monkeypatch):
     config = tmp_path / 'config.yml'
     config.write_text(yaml.safe_dump({'features': {'delays': False}}), encoding='utf-8')
     monkeypatch.setattr(controller, 'CONFIG_FILE', config)
-    monkeypatch.setattr(controller, 'manual_override_until', None)
+    monkeypatch.setattr(controller, 'manual_override', None)
     assert controller._mode_status()['features'] == {'trains': True, 'buses': True, 'delays': False, 'weather': True}
 
 

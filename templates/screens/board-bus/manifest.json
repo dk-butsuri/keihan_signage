@@ -10,5 +10,6 @@
     "atlas"
   ],
   "features": "refresh",
-  "transit": true
+  "transit": true,
+  "thumb": "thumb.jpg"
 }

@@ -49,11 +49,7 @@ input:disabled,select:disabled,textarea:disabled{opacity:.5}
 .status-row .main{font-size:16px}
 .status-row .detail{grid-column:3;font-size:13.5px;color:var(--dim);word-break:break-word}
 .status-row .detail.bad{color:var(--bad)}.status-row .detail.warn{color:var(--warn)}
-.timeline{position:relative;height:34px;border-radius:6px;overflow:hidden;display:flex;border:1px solid var(--line)}
-.timeline .seg{height:100%;display:flex;align-items:center;justify-content:center;font-size:12.5px;white-space:nowrap;overflow:hidden}
-.seg.transit{background:#1D2A35;color:var(--accent)}.seg.clock{background:#2A2418;color:#E8C98A}
-.timeline .now{position:absolute;top:0;bottom:0;width:2px;background:var(--tx)}
-.ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin:4px 1px 12px}
+#override-buttons{display:contents}
 table{width:100%;border-collapse:collapse;font-size:15px}
 td,th{text-align:left;padding:8px 6px;border-top:1px solid var(--line)}
 th{color:var(--dim);font-weight:400;font-size:13px;border-top:0}
@@ -86,7 +82,7 @@ textarea{width:100%;min-height:340px;margin-top:10px;font-family:ui-monospace,Me
 .login input{flex:1;min-width:180px}
 .note{font-size:13.5px;color:var(--dim);margin:8px 0 0}
 .locked .needs-auth{opacity:.5}
-@media(max-width:960px){main{grid-template-columns:1fr;padding:16px}.col{display:contents}#login-card{order:0}#status-card{order:1}#errors-card{order:1}#display-card{order:2}#schedule-card{order:3}#settings-card{order:4}.bar{padding:12px 16px}.links{margin-left:0;width:100%}}
+@media(max-width:960px){main{grid-template-columns:1fr;padding:16px}.col{display:contents}#login-card{order:0}#status-card{order:1}#errors-card{order:1}#display-card{order:2}#settings-card{order:4}.bar{padding:12px 16px}.links{margin-left:0;width:100%}}
 @media(max-width:480px){.status-row{grid-template-columns:14px 80px minmax(0,1fr)}.field input[type=text]{width:160px}}
 </style>
 </head>
@@ -111,37 +107,13 @@ textarea{width:100%;min-height:340px;margin-top:10px;font-family:ui-monospace,Me
     <div class="preview" id="preview"><iframe id="preview-frame" title="表示中の画面" tabindex="-1"></iframe></div>
     <div class="mode-line"><span class="mode-name" id="mode-name">—</span><span class="mode-source" id="mode-source"></span></div>
     <div class="actions needs-auth">
-      <button class="btn" id="to-transit" data-mode="transit">交通情報に切り替え</button>
-      <button class="btn" id="to-clock" data-mode="clock">時計に切り替え</button>
+      <span id="override-buttons"></span>
       <select id="override-minutes" aria-label="切り替える時間"><option value="30">30分間</option><option value="60" selected>1時間</option><option value="180">3時間</option><option value="720">12時間</option></select>
-      <button class="btn" id="back-to-schedule" hidden>予定どおりに戻す</button>
+      <button class="btn" id="back-to-schedule" hidden>番組表どおりに戻す</button>
       <span class="msg" id="mode-msg" role="status"></span>
     </div>
   </section>
 
-  <section class="card" id="schedule-card">
-    <h2>切り替えの予定</h2>
-    <div class="timeline" id="timeline" aria-hidden="true"></div>
-    <div class="ticks" aria-hidden="true"><span>0時</span><span>6時</span><span>12時</span><span>18時</span><span>24時</span></div>
-    <table><thead><tr><th>時刻</th><th>表示</th><th></th></tr></thead><tbody id="rules"></tbody></table>
-    <div class="actions needs-auth">
-      <input type="time" id="rule-time" value="07:30" aria-label="時刻">
-      <select id="rule-mode" aria-label="表示"><option value="transit">交通情報</option><option value="clock">時計</option></select>
-      <button class="btn" id="add-rule">予定を追加</button>
-      <span class="msg" id="schedule-msg" role="status"></span>
-    </div>
-    <p class="note">0時から最初の予定までは「<select id="default-mode" class="needs-auth" aria-label="最初の予定までの表示"><option value="transit">交通情報</option><option value="clock">時計</option></select>」を表示します。予定は30秒ごとに確かめます。</p>
-  </section>
-
-  <section class="card" id="season-card">
-    <h2>季節の装飾<span class="aside" id="season-active"></span></h2>
-    <div class="actions needs-auth">
-      <select id="season-override" aria-label="季節の装飾"></select>
-      <span class="msg" id="season-msg" role="status"></span>
-    </div>
-    <table><thead><tr><th>装飾</th><th>出す期間（毎年）</th></tr></thead><tbody id="season-periods" class="needs-auth"></tbody></table>
-    <p class="note">交通情報の画面にだけ出ます。京阪が見合わせ時の画面のときと、警報（レベル3以上）が出ているあいだは自動で消えます。</p>
-  </section>
 </div>
 
 <div class="col">
@@ -188,10 +160,9 @@ textarea{width:100%;min-height:340px;margin-top:10px;font-family:ui-monospace,Me
 </main>
 
 <script>
-const MODE_LABEL={transit:'交通情報',clock:'時計'};
 const $=id=>document.getElementById(id);
 let token=localStorage.getItem('admin_token')||'';
-let authed=false, modeStatus=null, schedule={default_mode:'transit',rules:[]}, loadedConfig={};
+let authed=false, modeStatus=null, loadedConfig={};
 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function hm(iso){return iso?new Date(iso).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}):'—';}
@@ -223,8 +194,7 @@ function setAuthed(value){
   if(value)$('logout').onclick=()=>{token='';localStorage.removeItem('admin_token');setAuthed(false);};
   for(const el of document.querySelectorAll('.needs-auth button,.needs-auth select,.needs-auth input,select.needs-auth,#config-form input,#config-form select,#raw-config'))el.disabled=!value;
   updateDirty();
-  renderRules();
-  renderSeasons();
+  renderOverrideButtons();
 }
 async function checkAuth(){
   if(!token){setAuthed(false);return;}
@@ -240,77 +210,72 @@ $('login-form').onsubmit=async e=>{
 };
 
 /* いまの表示 */
+// 番組表の「いま効いているもの」の名前（期間は名前を /api/program から引く）
+let periodNames={};
+async function loadPeriodNames(){
+  try{const r=await fetch('/api/program',{cache:'no-store'});if(r.ok)periodNames=Object.fromEntries((await r.json()).published.periods.map(p=>[p.id,p.name]));}catch{}
+  if(modeStatus)applyMode(modeStatus);
+}
+const INTERRUPT_LABEL={suspended:'京阪が見合わせ時の画面になっている',weather:'気象警報が出ている',keihan:'京阪の運行情報が出ている'};
+function sourceName(source){
+  if(!source)return '';
+  if(source.kind==='period')return periodNames[source.id]?`期間「${periodNames[source.id]}」`:'期間';
+  return source.kind==='usual'?'いつもの1週間':'塗っていない時間';
+}
+function showName(s){
+  const names=(s.show||[]).map(e=>s.screens?.[e.screen]?.label||e.screen);
+  return names.join(' ⇄ ')||'—';
+}
 function applyMode(s){
   modeStatus=s;
-  $('mode-name').textContent=MODE_LABEL[s.mode]||s.mode;
-  const planned=s.source==='manual'?`手動で切り替え中（${hm(s.override_until)}まで。その後は予定どおり）`:'予定どおり';
-  const shown=s.screens?.[s.screen];
   for(const item of Object.values(s.screens||{}))PAGE_LABEL[item.entry]=item.label;
-  const board=s.mode==='transit'&&shown&&!shown.selectable?shown:null;
-  const view=board?`${s.transit_view==='bus'?'バス':'列車'}だけオンのため「${board.label}」で表示中（京阪が見合わせ時の画面になるときは、その画面を出します）。`:'';
-  $('mode-source').textContent=s.transit_disabled?`列車とバスがオフのため時計を表示中（オンに戻すと${MODE_LABEL[s.scheduled_mode]||s.scheduled_mode}。${planned}）`:view+planned;
+  $('mode-name').textContent=showName(s);
+  const rotating=(s.show||[]).length>1;
+  const first=s.screens?.[s.screen];
+  const notes=[];
+  if(s.source==='manual')notes.push(`手動で切り替え中（${hm(s.override_until)}まで。その後は番組表どおり）`);
+  else if(s.program_source)notes.push(`効いているもの: ${sourceName(s.program_source)}`);
+  if(rotating)notes.push('時計に合わせて交互に出しています');
+  if(s.interrupt)notes.push(`${INTERRUPT_LABEL[s.interrupt]||s.interrupt}ので、交通情報の画面に固定中`);
+  if(s.transit_disabled)notes.push('列車とバスがオフのため、交通情報は時計に置き換えています');
+  else if(first&&!first.selectable)notes.push(`${s.transit_view==='bus'?'バス':'列車'}だけオンのため「${first.label}」で表示中`);
+  $('mode-source').textContent=notes.join('。');
   $('back-to-schedule').hidden=s.source!=='manual';
-  for(const id of ['to-transit','to-clock']){const b=$(id);b.classList.toggle('primary',b.dataset.mode===(s.scheduled_mode||s.mode)&&s.source==='manual');}
-  const src=shown?shown.entry+(shown.features==='reload'?'?motion=off':''):'';
+  const manualScreens=s.source==='manual'?(s.show||[]).map(e=>e.screen):[];
+  for(const b of document.querySelectorAll('#override-buttons button'))b.classList.toggle('primary',manualScreens.length===1&&b.dataset.screen===manualScreens[0]);
+  renderOverrideButtons();
+  if(s.program_source?.kind==='period'&&!periodNames[s.program_source.id])loadPeriodNames();
+  const src=first?first.entry+(first.features==='reload'?'?motion=off':''):'';
   if(src&&$('preview-frame').dataset.src!==src){$('preview-frame').dataset.src=src;$('preview-frame').src=src;}
-  $('preview-note').textContent=shown?.features==='reload'?'端末と同じ画面を縮小して表示':'';
-  renderTimeline();
+  $('preview-note').textContent=rotating?'縮小表示は最初の画面':first?.features==='reload'?'端末と同じ画面を縮小して表示':'';
+}
+// 手動で切り替えられる画面（manifest の selectable で素材を取らないもの）。ボタンは配信の screens から作る
+function renderOverrideButtons(){
+  const box=$('override-buttons'),screens=Object.entries(modeStatus?.screens||{}).filter(([,m])=>m.selectable&&!m.item);
+  const key=screens.map(([id,m])=>id+m.label).join();
+  if(box.dataset.key!==key){
+    box.dataset.key=key;box.replaceChildren();
+    for(const [id,m] of screens){
+      const b=document.createElement('button');b.className='btn';b.dataset.screen=id;b.textContent=`${m.label}に切り替え`;
+      b.onclick=async()=>{
+        try{applyMode(await api('POST','/api/override',{show:[{screen:id}],minutes:+$('override-minutes').value}));flash('mode-msg','切り替えました',true);}
+        catch(e){flash('mode-msg',e.message,false);}
+      };
+      box.append(b);
+    }
+  }
+  for(const b of box.querySelectorAll('button'))b.disabled=!authed;
 }
 function fitPreview(){const w=$('preview').clientWidth;$('preview-frame').style.transform=`scale(${w/1920})`;}
 new ResizeObserver(fitPreview).observe($('preview'));
-for(const id of ['to-transit','to-clock'])$(id).onclick=async()=>{
-  try{applyMode(await api('POST','/api/mode',{mode:$(id).dataset.mode,override_minutes:+$('override-minutes').value}));flash('mode-msg','切り替えました',true);}
-  catch(e){flash('mode-msg',e.message,false);}
-};
 $('back-to-schedule').onclick=async()=>{
-  try{applyMode(await api('DELETE','/api/mode/override'));flash('mode-msg','予定どおりに戻しました',true);}
+  try{applyMode(await api('DELETE','/api/override'));flash('mode-msg','番組表どおりに戻しました',true);}
   catch(e){flash('mode-msg',e.message,false);}
 };
 function connectModeStream(){
   const events=new EventSource('/api/mode/stream?client=admin');
   events.onmessage=e=>applyMode(JSON.parse(e.data));
 }
-
-/* 切り替えの予定 */
-function sortedRules(){return (schedule.rules||[]).map((r,i)=>({...r,i})).sort((a,b)=>a.time.localeCompare(b.time));}
-function minutesOf(t){const [h,m]=t.split(':').map(Number);return h*60+m;}
-function renderTimeline(){
-  const tl=$('timeline');tl.replaceChildren();
-  const points=[{time:'00:00',mode:schedule.default_mode||'transit'},...sortedRules()].filter((p,i,all)=>i===0||p.mode!==all[i-1].mode);
-  points.forEach((p,i)=>{
-    const start=minutesOf(p.time),end=i+1<points.length?minutesOf(points[i+1].time):1440;
-    if(end<=start)return;
-    const seg=document.createElement('div');seg.className='seg '+p.mode;seg.style.width=(end-start)/14.4+'%';
-    seg.textContent=(end-start)>=120?MODE_LABEL[p.mode]:'';seg.title=`${p.time}〜 ${MODE_LABEL[p.mode]}`;tl.append(seg);
-  });
-  const now=new Date(),mark=document.createElement('div');mark.className='now';
-  mark.style.left=((now.getHours()*60+now.getMinutes())/14.4)+'%';tl.append(mark);
-}
-function renderRules(){
-  const body=$('rules');body.replaceChildren();
-  const rules=sortedRules();
-  if(!rules.length)body.innerHTML='<tr><td colspan="3" style="color:var(--dim)">予定はありません</td></tr>';
-  for(const r of rules){
-    const tr=document.createElement('tr');
-    tr.innerHTML=`<td>${esc(r.time)}</td><td>${esc(MODE_LABEL[r.mode]||r.mode)}</td><td><button class="btn small danger" ${authed?'':'disabled'}>削除</button></td>`;
-    tr.querySelector('button').onclick=()=>{schedule.rules.splice(r.i,1);saveSchedule('削除しました');};
-    body.append(tr);
-  }
-  $('default-mode').value=schedule.default_mode||'transit';
-  renderTimeline();
-}
-async function saveSchedule(done){
-  try{schedule=await api('PUT','/api/schedule',schedule);renderRules();flash('schedule-msg',done,true);}
-  catch(e){flash('schedule-msg',e.message,false);loadSchedule();}
-}
-async function loadSchedule(){schedule=await (await fetch('/api/schedule')).json();schedule.rules=schedule.rules||[];renderRules();}
-$('add-rule').onclick=()=>{
-  const time=$('rule-time').value;if(!time)return;
-  schedule.rules=schedule.rules.filter(r=>r.time!==time);
-  schedule.rules.push({time,mode:$('rule-mode').value});
-  saveSchedule('追加しました');
-};
-$('default-mode').onchange=()=>{schedule.default_mode=$('default-mode').value;saveSchedule('変更しました');};
 
 /* 動作状況 */
 function row(state,name,main,detail,detailState){
@@ -358,11 +323,11 @@ function displayRow(c,i){
   const running=c.tab_started?`${md(c.tab_started)} ${hm(c.tab_started)} から表示中`+(c.page_loaded&&Math.abs(new Date(c.page_loaded)-new Date(c.tab_started))>60000?`（最後の読み直し ${md(c.page_loaded)} ${hm(c.page_loaded)}）`:''):'';
   const since=[running,`${md(c.since)} ${hm(c.since)} から接続`].filter(Boolean).join('\n');
   // 端末が実際に出している画面と版。controller が決めた画面・いまの版とずれていれば知らせる
-  const expected=modeStatus?.screens?.[modeStatus.screen]?.entry||null;
+  const expected=(modeStatus?.show||[]).map(e=>e.entry);
   const stale=modeStatus?.build&&c.build&&c.build!==modeStatus.build;
-  const off=expected&&c.page&&c.page!==expected;
+  const off=expected.length&&c.page&&!expected.includes(c.page);
   const showing=c.page?`表示中 ${PAGE_LABEL[c.page]||c.page}`+(c.version?`・版 ${c.version}`:''):'';
-  const warn=[off?'予定の画面と違います（切り替えの途中か、知らせが届いていません）':'',stale?'古い版のままです（読み直しが届いていません）':''].filter(Boolean).join('\n');
+  const warn=[off?'番組表の画面と違います（切り替えの途中か、知らせが届いていません）':'',stale?'古い版のままです（読み直しが届いていません）':''].filter(Boolean).join('\n');
   return row(warn?'warn':'ok',`端末${i+1}`,`${osName(c)}・${browserName(c)}`,[warn,showing,[size,view].filter(Boolean).join('・'),since,c.user_agent].filter(Boolean).join('\n'),warn?'warn':'');
 }
 // applyMode が manifest の label から埋める
@@ -504,42 +469,13 @@ $('save-raw').onclick=async()=>{
   catch(err){flash('raw-msg',err.message,false);}
 };
 
-/* 季節の装飾 */
-let seasons={override:null,periods:[],active:null};
-function seasonName(id){const p=seasons.periods.find(p=>p.id===id);return p?p.label:id;}
-function renderSeasons(){
-  $('season-active').textContent=seasons.active?`いま出ている装飾: ${seasonName(seasons.active)}`:'いまは出していません';
-  const ids=[...new Set(seasons.periods.map(p=>p.id))];
-  $('season-override').innerHTML='<option value="">期間どおりに出す</option><option value="off">出さない</option>'
-    +ids.map(id=>`<option value="${esc(id)}">期間に関係なく「${esc(seasonName(id))}」を出す</option>`).join('');
-  $('season-override').value=seasons.override||'';
-  $('season-periods').innerHTML=seasons.periods.map((p,i)=>`<tr><td>${esc(seasonName(p.id))}</td><td>
-    <input type="text" size="5" value="${esc(p.from)}" data-i="${i}" data-key="from" pattern="\\d\\d-\\d\\d" aria-label="始まり（月-日）"> 〜
-    <input type="text" size="5" value="${esc(p.to)}" data-i="${i}" data-key="to" pattern="\\d\\d-\\d\\d" aria-label="終わり（月-日）"></td></tr>`).join('');
-  for(const el of document.querySelectorAll('#season-card select,#season-card input'))el.disabled=!authed;
-}
-async function saveSeasons(done){
-  try{seasons=await api('PUT','/api/season',{override:seasons.override,periods:seasons.periods});flash('season-msg',done,true);}
-  catch(e){flash('season-msg',e.message,false);seasons=await (await fetch('/api/season')).json();}
-  renderSeasons();
-}
-async function loadSeasons(){seasons=await (await fetch('/api/season')).json();renderSeasons();}
-$('season-override').onchange=()=>{seasons.override=$('season-override').value||null;saveSeasons('変更しました');};
-$('season-periods').onchange=e=>{
-  const el=e.target;if(!el.dataset.key)return;
-  if(!/^\d\d-\d\d$/.test(el.value.trim())){flash('season-msg','「12-01」のように月-日で入れてください',false);renderSeasons();return;}
-  seasons.periods[+el.dataset.i][el.dataset.key]=el.value.trim();saveSeasons('期間を変更しました');
-};
-
 fetch('/api/mode').then(r=>r.json()).then(applyMode);
 connectModeStream();
-loadSeasons();
-loadSchedule();
+loadPeriodNames();
 loadConfig();
 checkAuth();
 refreshStatus();refreshErrors();
 setInterval(refreshStatus,15000);setInterval(refreshErrors,15000);
-setInterval(renderTimeline,60000);
 </script>
 </body>
 </html>

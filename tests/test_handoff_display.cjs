@@ -46,7 +46,7 @@ addEventListener('message',e=>{if(e.data?.type!=='signage:outro')return;parent._
             if(p==='/')return route.fulfill({contentType:'text/html',body:display});
             if(p==='/clock/'||p.startsWith('/transit/board/'))return route.fulfill({contentType:'text/html',body:new URL(route.request().url()).searchParams.get('enter')==='hold'?holdStub:atlasStub});
             if(p==='/transit/')return route.fulfill({contentType:'text/html',body:transitStub});
-            if(p==='/api/mode')return route.fulfill({contentType:'application/json',body:JSON.stringify({mode:'clock',screen:'clock',screens:manifests})});
+            if(p==='/api/mode')return route.fulfill({contentType:'application/json',body:JSON.stringify({show:[{screen:'clock'}],screens:manifests})});
             if(p==='/api/mode/stream')return route.fulfill({contentType:'text/event-stream',body:': keepalive\n\n'});
             return route.fulfill({status:200,contentType:'application/json',body:'{}'});
         });

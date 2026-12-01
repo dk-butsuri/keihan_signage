@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 
 SCREENS_DIR = Path(__file__).parent / "templates" / "screens"
 _TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
-          ".png": "image/png", ".webp": "image/webp"}
+          ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg"}
 _HEADERS = {"Cache-Control": "no-store"}
 _ID = re.compile(r"[a-z0-9-]+")
 _BOOLS = ("item", "selectable", "leave", "transit")
@@ -46,7 +46,13 @@ def read_manifest(screen: str) -> dict:
     if not (isinstance(outros, list) and all(isinstance(v, str) and v for v in outros)):
         raise ValueError(f"{screen}: outros must be a list of names")
     keys = ("label", "entry", "item", "selectable", "enter", "leave", "special", "outros", "features", "transit")
-    return {"id": screen, **{key: data[key] for key in keys}}
+    manifest = {"id": screen, **{key: data[key] for key in keys}}
+    thumb = data.get("thumb")
+    if thumb is not None:
+        if not (isinstance(thumb, str) and re.fullmatch(r"[\w.-]+\.jpg", thumb) and (SCREENS_DIR / screen / thumb).is_file()):
+            raise ValueError(f"{screen}: thumb must be the name of a .jpg in the folder")
+        manifest["thumb"] = thumb
+    return manifest
 
 
 def catalog() -> list[dict]:

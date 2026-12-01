@@ -14,6 +14,10 @@ try:
     from version import VersionBook, code_hash
 except ImportError:  # テストでは controller パッケージとして読み込む
     from controller.version import VersionBook, code_hash
+try:
+    import program as programs
+except ImportError:
+    from controller import program as programs
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
@@ -24,7 +28,11 @@ CLOCK_URL = os.getenv("CLOCK_URL", "http://transit:8000/clock")
 # 未設定なら管理操作をすべて拒否する。既定のパスワードで動かさないため
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "")
 DATA_DIR = Path(os.getenv("DATA_DIR", "/app/data"))
+# 旧い予定・装飾の設定。番組表への移行（起動時に1回）でだけ読む。以後は読まない
 SCHEDULE_FILE = DATA_DIR / "schedule.json"
+# 番組表（docs/program-plan.md）。端末が見るのは PROGRAM_FILE だけで、管理画面の編集は DRAFT_FILE に入る
+PROGRAM_FILE = DATA_DIR / "program.json"
+DRAFT_FILE = DATA_DIR / "program.draft.json"
 # バージョン（YYMMDD-N）の記録。controller と transit のプログラムが変わるたびに進む（version.py）
 versions = VersionBook(DATA_DIR / "version.json")
 CONFIG_FILE = Path(os.getenv("CONFIG_FILE", "/app/config.yml"))
@@ -42,8 +50,18 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-current_mode: str = "transit"
-manual_override_until: Optional[datetime] = None
+# 手動の切り替え（{"show": [...], "until": datetime}）。メモリだけに持つので、controller を作り直すと戻る（今までと同じ）
+manual_override: Optional[dict] = None
+# 公開中の番組表。起動時に program.json から読む（無ければ今の予定から作る）
+program: dict = {"version": programs.VERSION, "usual": {"background": [{"screen": "clock"}], "blocks": []},
+                 "periods": [], "decorations": {"items": [], "override": None, "known": []}}
+# transit の /api/status から読んだ割り込みの材料。_poll_transit が30秒ごとに取り直す
+transit_state = {"weather_warnings": 0, "keihan_affected": False}
+# 起動から最初の配信まで、配信を止めておく。transit の一覧が取れる前は、画面の一覧が空のまま端末に届いてしまうため。
+# テストはアプリの起動を通らないので、最初から開けておく
+first_delivery = asyncio.Event()
+first_delivery.set()
+STARTUP_WAIT_SECONDS = 10
 subscribers: list[asyncio.Queue] = []
 display_clients: dict[int, dict] = {}
 # 端末が自分で送ってくる画面・OSの情報。端末のタブごとの id で引く
@@ -56,25 +74,23 @@ def _require_admin(request: Request) -> None:
 
 
 def load_schedule() -> dict:
-    if SCHEDULE_FILE.exists():
-        return json.loads(SCHEDULE_FILE.read_text(encoding="utf-8"))
+    try:
+        data = json.loads(SCHEDULE_FILE.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return data
+    except (OSError, ValueError):
+        pass
     return {"default_mode": "transit", "rules": []}
 
 
-def save_schedule(data: dict) -> None:
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    SCHEDULE_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
-
-# 季節の装飾（transit の templates/seasons/ のフォルダ名）。期間は月日で書き、毎年そのまま使う。
-# override は None なら期間どおり、"off" なら出さない、装飾の名前ならそれを出し続ける
+# 旧い季節の装飾の設定（season.json）。番組表への移行でだけ読む。装飾は transit の templates/seasons/ のフォルダ名
 SEASON_FILE = DATA_DIR / "season.json"
 _SEASON_ID = re.compile(r"[a-z0-9-]{1,32}")
 _MONTH_DAY = re.compile(r"(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])")
-# 装飾の一覧（名前と既定の期間。transit の templates/seasons/*/meta.json）。_refresh_suspension が30秒ごとに取り直す。
-# 取れるまでは season.json に保存した期間だけで決める（装飾のファイルも transit が配るので、transit が無ければどのみち出ない）
+# 装飾の一覧（名前と既定の期間。transit の templates/seasons/*/meta.json）。_poll_transit が30秒ごとに取り直す
 season_catalog: list[dict] = []
-# 画面パッケージの一覧（transit の templates/screens/*/manifest.json）。season_catalog と同じく _refresh_suspension が取り直す
+# 画面パッケージの一覧（transit の templates/screens/*/manifest.json）。season_catalog と同じく _poll_transit が取り直す
 screen_catalog: list[dict] = []
 
 
@@ -134,18 +150,6 @@ def _valid_seasons(data) -> dict:
     return {"override": override, "periods": periods}
 
 
-def active_season(data: dict, today: Optional[datetime] = None) -> Optional[str]:
-    if data["override"]:
-        return None if data["override"] == "off" else data["override"]
-    day = (today or datetime.now()).strftime("%m-%d")
-    for period in data["periods"]:
-        start, end = period["from"], period["to"]
-        # 年をまたぐ期間（12-28〜01-03 など）は、始まり以降か終わり以前
-        if (start <= day <= end) if start <= end else (day >= start or day <= end):
-            return period["id"]
-    return None
-
-
 def _features() -> dict:
     """表示する情報のオン・オフ。管理画面と同じく、書かれていない項目はオンとみなす"""
     try:
@@ -170,9 +174,20 @@ def _transit_disabled() -> bool:
 keihan_suspended = False
 
 
-async def _refresh_suspension() -> bool:
-    """見合わせ時の画面かどうかを transit から取り直し、変わったら True を返す。取れないときは前の状態のまま。
-    ついでに transit のプログラムのハッシュを読み、変わっていればバージョンを進めて端末に知らせる"""
+def _interrupt() -> Optional[str]:
+    """番組表より優先する割り込み（6.4）。最初に当てはまったもの"""
+    if keihan_suspended:
+        return "suspended"
+    if transit_state["weather_warnings"] >= 1:
+        return "weather"
+    if transit_state["keihan_affected"]:
+        return "keihan"
+    return None
+
+
+async def _poll_transit() -> Optional[bool]:
+    """transit の /api/status を読み直す。見合わせ・割り込みの材料が変わったら True、変わらなければ False、取れなければ None
+    （取れないときは前の状態のまま）。ついでに transit のプログラムのハッシュを読み、変わっていればバージョンを進めて端末に知らせる"""
     global keihan_suspended
     try:
         async with httpx.AsyncClient(timeout=5.0) as client:
@@ -180,14 +195,18 @@ async def _refresh_suspension() -> bool:
         status = response.json()
         suspended = bool(status["trains"]["suspended"])
     except Exception:
-        return False
+        return None
     build = versions.build
     try:
         versions.note("transit", status.get("code_hash") or "")
     except OSError:
         pass
-    changed = suspended != keihan_suspended
+    before = (keihan_suspended, _interrupt())
     keihan_suspended = suspended
+    weather, delays = status.get("weather"), status.get("delays")
+    transit_state["weather_warnings"] = weather["warnings"] if isinstance(weather, dict) and isinstance(weather.get("warnings"), int) else 0
+    transit_state["keihan_affected"] = bool(delays.get("keihan_affected")) if isinstance(delays, dict) else False
+    changed = before != (keihan_suspended, _interrupt())
     catalog_changed = False
     try:
         catalog = _valid_catalog(status.get("seasons"))
@@ -201,9 +220,18 @@ async def _refresh_suspension() -> bool:
         screen_catalog[:] = screens
     except ValueError:
         pass
+    if season_catalog and first_delivery.is_set():
+        try:
+            catalog_changed = _add_known_decorations() or catalog_changed
+        except OSError:
+            pass
     if versions.build != build or catalog_changed:
         await broadcast_status()
     return changed
+
+
+async def _refresh_suspension() -> bool:
+    return bool(await _poll_transit())
 
 
 def _transit_view() -> str:
@@ -227,79 +255,216 @@ def _screen_id(mode: str) -> str:
     return mode
 
 
+def _screen_map() -> dict:
+    return {item["id"]: item for item in screen_catalog}
+
+
+def _decoration_ids() -> Optional[list[str]]:
+    """transit の装飾の一覧。取れるまでは None（番組表の装飾をそのまま使う）"""
+    return [item["id"] for item in season_catalog] if season_catalog else None
+
+
+def _item_exists(item: str) -> bool:
+    return False  # 素材（段階3）はまだ無いので、素材を持つ要素はすべて除かれる
+
+
+def _active_override() -> Optional[dict]:
+    global manual_override
+    if manual_override and datetime.now() >= manual_override["until"]:
+        manual_override = None
+    return manual_override
+
+
+def _replace_transit(entry: dict) -> dict:
+    """番組表の「交通情報」は、列車とバスのオンオフに合わせて時計・バス「測量」・電車「測量」に置き換える（今までと同じ判定）"""
+    if entry["screen"] != "transit":
+        return entry
+    return {**entry, "screen": "clock" if _transit_disabled() else _screen_id("transit")}
+
+
+def _same_item(a: dict, b: dict) -> bool:
+    return (a["screen"], a.get("item")) == (b["screen"], b.get("item"))
+
+
+def _merge_same(show: list[dict]) -> list[dict]:
+    """置き換えで同じ画面が並んだら1つにする（同じ画面への切り替えは起きないので、秒数だけ足す）"""
+    merged: list[dict] = []
+    for entry in show:
+        if merged and _same_item(merged[-1], entry):
+            if "seconds" in entry and "seconds" in merged[-1]:
+                merged[-1]["seconds"] += entry["seconds"]
+        else:
+            merged.append(dict(entry))
+    while len(merged) > 1 and _same_item(merged[0], merged[-1]):
+        last = merged.pop()
+        if "seconds" in last and "seconds" in merged[0]:
+            merged[0]["seconds"] += last["seconds"]
+    return merged
+
+
+def _compose(now: datetime) -> dict:
+    """いま端末に出すものを決める。番組表（または手動の切り替え）→ 交通情報の置き換え → 割り込み（6.4）の順"""
+    result = programs.evaluate(program, now, _item_exists, _decoration_ids())
+    override = _active_override()
+    chosen = override["show"] if override else result["show"]
+    show = _merge_same([_replace_transit(entry) for entry in chosen])
+    manifests = _screen_map()
+    show = [entry for entry in show if entry["screen"] in manifests]
+    interrupt = _interrupt()
+    if interrupt:
+        transit_screens = [entry for entry in show if manifests[entry["screen"]]["transit"]]
+        if transit_screens:
+            show = [transit_screens[0]]
+    show = [{**entry, "entry": manifests[entry["screen"]]["entry"]} for entry in show]
+    return {"show": show, "interrupt": interrupt, "program_source": result["source"], "season": result["decoration"],
+            "scheduled": chosen[0]["screen"] if chosen else None}
+
+
 def _mode_status() -> dict:
-    now = datetime.now()
-    if manual_override_until and now < manual_override_until:
-        status = {
-            "mode": current_mode,
-            "source": "manual",
-            "override_until": manual_override_until.isoformat(),
-        }
+    composed = _compose(datetime.now())
+    override = _active_override()
+    show = composed["show"]
+    screen = show[0]["screen"] if show else None
+    # mode・transit_view・screen は古い端末と管理画面のために残している（段階3で mode・transit_view を消す）
+    status = {"mode": "clock" if screen == "clock" else "transit", "screen": screen, "show": show,
+              "interrupt": composed["interrupt"], "program_source": composed["program_source"]}
+    if override:
+        status.update(source="manual", override_until=override["until"].isoformat())
     else:
-        status = {"mode": current_mode, "source": "schedule", "override_until": None}
+        status.update(source="schedule", override_until=None)
     # 予定・手動で決まった画面は scheduled_mode に残し、オフが解ければそちらに戻す
-    status["scheduled_mode"] = current_mode
+    status["scheduled_mode"] = composed["scheduled"]
     status["transit_disabled"] = _transit_disabled()
     status["transit_view"] = _transit_view()
     status["features"] = _features()
     # 端末は build が変わったら画面を読み直す（version は人が読む番号）
     status["version"] = versions.version
     status["build"] = versions.build
-    status["season"] = active_season(load_seasons())
-    if status["transit_disabled"]:
-        status["mode"] = "clock"
-    status["screen"] = _screen_id(status["mode"])
+    status["season"] = composed["season"]
     status["screens"] = {item["id"]: {key: value for key, value in item.items() if key != "id"} for item in screen_catalog}
     return status
 
 
 async def broadcast_status() -> None:
+    if not first_delivery.is_set():
+        return
     payload = json.dumps(_mode_status())
     for q in subscribers:
         await q.put(payload)
 
 
-async def _apply_schedule() -> None:
-    global current_mode
-    sched = load_schedule()
-    now = datetime.now()
-    now_str = f"{now.hour:02d}:{now.minute:02d}"
-    matched_mode = sched.get("default_mode", "transit")
-    for rule in sorted(sched.get("rules", []), key=lambda r: r["time"]):
-        if rule["time"] <= now_str:
-            matched_mode = rule["mode"]
-    if matched_mode != current_mode:
-        current_mode = matched_mode
-    await broadcast_status()
+def _write_json(path: Path, data) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(programs.dump(data), encoding="utf-8")
+    os.replace(temporary, path)
+
+
+def _read_program(path: Path) -> Optional[dict]:
+    """番組表のファイルを検証して読む。無い・壊れているときは None。
+    画面の一覧が取れていれば画面の種類まで見る（取れていなければ形だけ）"""
+    try:
+        return programs.validate(json.loads(path.read_text(encoding="utf-8")), _screen_map() or None, None)
+    except (OSError, ValueError) as error:
+        if path.exists():
+            print(f"[program] {path.name} is invalid: {error}")
+        return None
+
+
+def _load_program() -> None:
+    """公開中の番組表を読む。program.json が無ければ、今の schedule.json・season.json から作って、公開用と下書きの両方に書く（6.7）"""
+    global program
+    loaded = _read_program(PROGRAM_FILE)
+    if loaded is not None:
+        program = loaded
+        return
+    migrated = programs.migrate(load_schedule(), load_seasons())
+    if PROGRAM_FILE.exists():
+        # 壊れたファイルを自動で上書きしない。直るまでは今の予定から作ったものをメモリだけで使う
+        program = migrated
+        return
+    try:
+        _write_json(PROGRAM_FILE, migrated)
+        _write_json(DRAFT_FILE, migrated)
+    except OSError as error:
+        print(f"[program] cannot write the migrated program: {error}")
+    program = migrated
+    print("[program] migrated schedule.json and season.json to program.json")
+
+
+def _load_draft() -> dict:
+    """下書き。無い・壊れているときは公開中のもの"""
+    return _read_program(DRAFT_FILE) or program
+
+
+def _add_known_decorations() -> bool:
+    """transit の装飾の一覧に増えたものを、公開中と下書きの両方の番組表に足して保存する（6.1）。変えたら True"""
+    changed = programs.add_known(program, season_catalog)
+    if changed:
+        _write_json(PROGRAM_FILE, program)
+    draft = _read_program(DRAFT_FILE)
+    if draft is not None:
+        if programs.add_known(draft, season_catalog):
+            _write_json(DRAFT_FILE, draft)
+            changed = True
+    elif changed:
+        _write_json(DRAFT_FILE, program)
+    return changed
 
 
 async def schedule_loop() -> None:
-    global manual_override_until
     while True:
         await asyncio.sleep(30)
         try:
             await _refresh_suspension()
-            if manual_override_until and datetime.now() < manual_override_until:
-                # 手動切り替え中も、列車・バスのオンオフを直接 config.yml で変えたときに端末へ届ける
-                await broadcast_status()
-                continue
-            manual_override_until = None
-            await _apply_schedule()
+            # 番組表の時間帯の切り替わりと手動の切り替えの期限切れは、この30秒ごとの配信で端末に届く
+            await broadcast_status()
         except Exception:
             pass
 
 
+async def _startup_sequence() -> None:
+    """transit の一覧（画面・装飾）が取れるまで最大 STARTUP_WAIT_SECONDS 秒、1秒ごとに試してから、最初の配信を始める"""
+    try:
+        deadline = time.monotonic() + STARTUP_WAIT_SECONDS
+        while True:
+            try:
+                if await asyncio.wait_for(_poll_transit(), max(0.1, deadline - time.monotonic())) is not None:
+                    break
+            except asyncio.TimeoutError:
+                pass
+            if time.monotonic() >= deadline:
+                break
+            await asyncio.sleep(1)
+        _load_program()
+        if season_catalog:
+            try:
+                _add_known_decorations()
+            except OSError:
+                pass
+    except Exception as error:
+        print(f"[startup] {error!r}")
+    finally:
+        first_delivery.set()
+        await broadcast_status()
+
+
 @app.on_event("startup")
 async def startup() -> None:
-    global current_mode
     try:
         versions.note("controller", code_hash(Path(__file__).parent))
     except OSError:
         pass
-    sched = load_schedule()
-    current_mode = sched.get("default_mode", "transit")
+    first_delivery.clear()
+    asyncio.create_task(_startup_sequence())
     asyncio.create_task(schedule_loop())
-    asyncio.create_task(_refresh_suspension())
+
+
+async def _wait_first_delivery() -> None:
+    try:
+        await asyncio.wait_for(first_delivery.wait(), STARTUP_WAIT_SECONDS + 5)
+    except asyncio.TimeoutError:
+        pass
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -329,9 +494,40 @@ async def get_version():
 
 @app.get("/api/mode")
 async def get_mode():
+    await _wait_first_delivery()
     return _mode_status()
 
 
+async def _start_override(show, minutes) -> dict:
+    global manual_override
+    if not (isinstance(minutes, int) and not isinstance(minutes, bool) and 1 <= minutes <= 24 * 60):
+        raise HTTPException(status_code=400, detail="minutes は 1〜1440 の整数にしてください")
+    try:
+        checked = programs.validate_show(show, "手動の切り替え", _screen_map() or None)
+    except programs.ProgramError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    manual_override = {"show": checked, "until": datetime.now() + timedelta(minutes=minutes)}
+    await broadcast_status()
+    return _mode_status()
+
+
+@app.post("/api/override")
+async def set_override(request: Request):
+    _require_admin(request)
+    body = await request.json()
+    return await _start_override(body.get("show"), body.get("minutes", 60))
+
+
+@app.delete("/api/override")
+async def clear_override(request: Request):
+    _require_admin(request)
+    global manual_override
+    manual_override = None
+    await broadcast_status()
+    return _mode_status()
+
+
+# 古い管理画面が使う入口。画面を1つ選ぶ手動の切り替えと同じ
 @app.post("/api/mode")
 async def set_mode(request: Request):
     _require_admin(request)
@@ -339,21 +535,12 @@ async def set_mode(request: Request):
     mode = body.get("mode")
     if mode not in VALID_MODES:
         raise HTTPException(status_code=400, detail=f"mode must be one of {VALID_MODES}")
-    override_minutes = int(body.get("override_minutes", 60))
-    global current_mode, manual_override_until
-    current_mode = mode
-    manual_override_until = datetime.now() + timedelta(minutes=override_minutes)
-    await broadcast_status()
-    return _mode_status()
+    return await _start_override([{"screen": mode}], int(body.get("override_minutes", 60)))
 
 
 @app.delete("/api/mode/override")
-async def clear_override(request: Request):
-    _require_admin(request)
-    global manual_override_until
-    manual_override_until = None
-    await _apply_schedule()
-    return _mode_status()
+async def clear_mode_override(request: Request):
+    return await clear_override(request)
 
 
 @app.get("/api/mode/stream")
@@ -367,6 +554,7 @@ async def mode_stream(request: Request):
 
     async def event_generator() -> AsyncGenerator[str, None]:
         try:
+            await _wait_first_delivery()
             yield f"data: {json.dumps(_mode_status())}\n\n"
             while True:
                 if await request.is_disconnected():
@@ -539,37 +727,89 @@ async def clear_errors(request: Request):
     return Response(status_code=204)
 
 
-@app.get("/api/schedule")
-async def get_schedule():
-    return load_schedule()
+def _describe(entry: dict) -> dict:
+    manifest = _screen_map().get(entry["screen"], {})
+    thumb = manifest.get("thumb")
+    return {**entry, "label": manifest.get("label", entry["screen"]),
+            "thumb": f"/transit/screens/{entry['screen']}/{thumb}" if thumb else None, "transit": bool(manifest.get("transit"))}
 
 
-@app.put("/api/schedule")
-async def put_schedule(request: Request):
-    _require_admin(request)
-    data = await request.json()
-    save_schedule(data)
-    return data
+def _check_program(data) -> dict:
+    if not screen_catalog:
+        raise HTTPException(status_code=503, detail="画面の一覧を transit から取得できません。しばらくしてからやり直してください")
+    try:
+        return programs.validate(data, _screen_map(), _decoration_ids())
+    except programs.ProgramError as error:
+        raise HTTPException(status_code=400, detail=str(error))
 
 
-@app.get("/api/season")
-async def get_season():
-    data = load_seasons()
-    return {**data, "active": active_season(data)}
+def _program_source(name: str) -> dict:
+    if name == "draft":
+        return _load_draft()
+    if name == "published":
+        return program
+    raise HTTPException(status_code=400, detail="source は draft か published にしてください")
 
 
-@app.put("/api/season")
-async def put_season(request: Request):
+@app.get("/api/program")
+async def get_program():
+    draft = _load_draft()
+    return {"published": program, "draft": draft, "dirty": draft != program,
+            "screens": {item["id"]: {key: value for key, value in item.items() if key != "id"} for item in screen_catalog},
+            "decorations": [{key: item[key] for key in ("id", "label", "from", "to")} for item in season_catalog]}
+
+
+@app.put("/api/program/draft")
+async def put_program_draft(request: Request):
     _require_admin(request)
     try:
-        data = _valid_seasons(await request.json())
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    SEASON_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(status_code=400, detail="JSON として読めません")
+    checked = _check_program(body)
+    _write_json(DRAFT_FILE, checked)
+    return {"draft": checked, "dirty": checked != program}
+
+
+@app.post("/api/program/publish")
+async def publish_program(request: Request):
+    _require_admin(request)
+    global program
+    checked = _check_program(_load_draft())
+    _write_json(PROGRAM_FILE, checked)
+    _write_json(DRAFT_FILE, checked)
+    program = checked
     await broadcast_status()
-    data = load_seasons()
-    return {**data, "active": active_season(data)}
+    return {"published": program, "dirty": False}
+
+
+@app.delete("/api/program/draft")
+async def discard_program_draft(request: Request):
+    _require_admin(request)
+    _write_json(DRAFT_FILE, program)
+    return {"draft": program, "dirty": False}
+
+
+@app.get("/api/program/at")
+async def get_program_at(at: str, source: str = "published"):
+    try:
+        moment = datetime.strptime(at, "%Y-%m-%dT%H:%M")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="at は 2026-12-22T15:00 の形にしてください")
+    result = programs.evaluate(_program_source(source), moment, _item_exists, _decoration_ids())
+    return {"at": at, **result, "show": [_describe(entry) for entry in result["show"]]}
+
+
+@app.get("/api/program/day")
+async def get_program_day(date: str, source: str = "published"):
+    try:
+        day = datetime.strptime(date, "%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(status_code=400, detail="date は 2026-12-22 の形にしてください")
+    result = programs.day_segments(_program_source(source), day, _item_exists, _decoration_ids())
+    for segment in result["segments"]:
+        segment["show"] = [_describe(entry) for entry in segment["show"]]
+    return result
 
 
 @app.get("/api/config")
