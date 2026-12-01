@@ -1,0 +1,21 @@
+/* 書体の @import は必ずこのファイルの先頭に置く（途中に書くと効かない） */
+/* @import url('https://fonts.googleapis.com/css2?family=Zen+Old+Mincho&display=swap'); */
+
+/* 地・書体・文字色・カードの変数。値は今の画面の既定値と同じなので、このままでは見た目が変わらない。
+   変えたい変数だけ書き換え、残りは消してよい。時刻・分数の数字の書体は変えない（AGENTS.md「数字と書体」） */
+html[data-season="template"][data-season-visible] {
+  --screen-bg: #0B0B0C;
+  --screen-font: 'Zen Kaku Gothic New', sans-serif;
+  --fg: #F1F1EE;
+  --soft: #D9D9D6;
+  --muted: #A1A1A6;
+  --dim: #7C7C82;
+  --rule: #26262A;
+  --card-bg: #151517;
+  --card-edge: none;
+}
+
+/* 層の中の飾り1つ分の見本。クラスの接頭辞（tp-）は装飾ごとに変える */
+.tp-mark { position:absolute; top:8px; right:8px; width:24px; height:24px; box-sizing:border-box; border:1px solid var(--muted, #A1A1A6); }
+.tp-mark.is-moving { animation:tp-tilt 6s ease-in-out infinite; }
+@keyframes tp-tilt { 0%, 100% { rotate:-8deg; } 50% { rotate:8deg; } }

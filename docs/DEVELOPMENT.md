@@ -413,7 +413,7 @@ docker compose up -d --no-deps transit controller
 | `POST /api/override`・`DELETE /api/override` | 手動の切り替え（`{"show": [...], "minutes": 60}`）と解除（要 Bearer トークン） |
 | `GET /api/time` | サーバーの時刻（ホストは NTP で同期済み） |
 | `POST /api/auth` | 管理用パスワードの確認（正しければ 204） |
-| `GET /api/displays` | 表示端末の接続数（`/api/mode/stream` に `client=admin` を付けずにつないでいるもの） |
+| `GET /api/displays` | 表示端末の接続数（`/api/mode/stream` に `client=admin` を付けずにつないでいるもの）（ログイン時は端末ごとの描画のコマ数 `frames` と直近60回の `frames_history` も） |
 | `GET /api/config`・`PUT /api/config` | config.yml をそのまま読み書き（書き込みは要 Bearer トークン） |
 | `GET /api/config/json`・`PUT /api/config/json` | config.yml を JSON で読み書き（書き込みは要 Bearer トークン。コメントは残らない） |
 | `GET /transit/api/status` | 列車・バス・運行情報を最後に取得できた時刻、エラー、見合わせ判定（管理画面の「動作状況」） |
@@ -475,3 +475,5 @@ curl -X POST http://localhost:8880/api/override \
 使わなくなった案は `templates/seasons-archive/<名前>/` に置いておきます（配信も一覧もされない。今はクリスマスのニットの案 `christmas-knit`）。使うときは `templates/seasons/` に移して `meta.json` を付けます。
 
 期間の外で見るには、画面の URL に `?season=christmas` を付けます（`/transit/?season=christmas`、`/demo/normal?season=christmas`）。デモのページは今日の日付を見ず、この指定だけを見ます。デモ一覧の「季節の装飾」には `meta.json` のある装飾が自動で並び（`/demo/season-<id>`、通常運転の画面をその季節の最後の日付で出す）、サムネイルは `node tools/build_demo_thumbs.cjs http://<controller>/demo season-<id>` で `docs/demo-thumbs/` に撮って transit を build し直します。確認は `tests/test_season.py`（期間の決め方・一覧・`meta.json`）と `node tests/test_season_display.cjs`（フォルダにある装飾をすべて読み込み、エラーが出ないこと、層に何か描くこと、時報・組み上げ・見合わせ時の画面で印が外れて層とカードの色が元に戻ること、外したときに層・CSS・印が残らないことを確かめます。装飾を足してもこのテストは書き足さなくて構いません）。
+
+新しい装飾の型紙（`templates/season-template/`。配信されない）と、画面の時計を早送りして決まった時点で撮る道具（`tools/shoot_season.cjs`）があります。手順は `AGENTS.md` の「装飾を作る手順」です。

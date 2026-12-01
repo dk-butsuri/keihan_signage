@@ -67,6 +67,7 @@ subscribers: list[asyncio.Queue] = []
 display_clients: dict[int, dict] = {}
 # 端末が自分で送ってくる画面・OSの情報。端末のタブごとの id で引く
 display_info: dict[str, dict] = {}
+FRAMES_HISTORY = 60
 
 
 def _require_admin(request: Request) -> None:
@@ -625,6 +626,13 @@ def _numbers(value, count: int) -> Optional[list]:
     return value
 
 
+def _in_range(value, low, high, integer: bool) -> bool:
+    # bool は int の仲間なので、true が 1 として通らないよう先に除く
+    if isinstance(value, bool) or not isinstance(value, int if integer else (int, float)):
+        return False
+    return low <= value <= high
+
+
 def _ago(milliseconds) -> Optional[datetime]:
     if not isinstance(milliseconds, (int, float)) or not 0 <= milliseconds < 400 * 86400000:
         return None
@@ -647,6 +655,14 @@ async def post_display_info(request: Request):
         display_info.pop(key, None)
     if data["id"][:64] not in display_info and len(display_info) >= 50:
         raise HTTPException(status_code=429, detail="too many displays")
+    frames = data.get("frames")
+    if not (isinstance(frames, dict) and _in_range(frames.get("avg"), 0, 240, False) and _in_range(frames.get("min"), 0, 240, True)
+            and _in_range(frames.get("seconds"), 1, 60, True)):
+        frames = None
+    else:
+        frames = {"avg": frames["avg"], "min": frames["min"], "seconds": frames["seconds"]}
+    previous = display_info.get(data["id"][:64], {}).get("frames_history", [])
+    history = previous[-(FRAMES_HISTORY - 1):] if frames else previous
     display_info[data["id"][:64]] = {
         "user_agent": request.headers.get("user-agent", "")[:300],
         "screen": _numbers(data.get("screen"), 2), "viewport": _numbers(data.get("viewport"), 2),
@@ -656,7 +672,12 @@ async def post_display_info(request: Request):
         "language": _text(data.get("language"), 20), "updated": datetime.now(),
         "tab_started": _ago(data.get("tab_age_ms")), "page_loaded": _ago(data.get("page_age_ms")),
         "page": _text(data.get("page"), 100), "build": _text(data.get("build"), 40), "version": _text(data.get("version"), 40),
+        "frames": frames, "season": _text(data.get("season"), 40), "frames_history": history,
     }
+    if frames:
+        entry = display_info[data["id"][:64]]
+        history.append({"at": entry["updated"].isoformat(), "avg": frames["avg"], "min": frames["min"],
+                        "page": entry["page"], "season": entry["season"]})
     return Response(status_code=204)
 
 

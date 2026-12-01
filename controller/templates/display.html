@@ -530,8 +530,29 @@ const pageLoadedAt=Date.now(), tabStartedAt=(()=>{
     try{const saved=Number(sessionStorage.getItem('signage-tab-started'));if(saved>0&&saved<=pageLoadedAt)return saved;sessionStorage.setItem('signage-tab-started',String(pageLoadedAt));}catch(error){}
     return pageLoadedAt;
 })();
+// 中の画面(iframe)は器と同じオリジン・同じ描画の流れに乗るので、器のコマ数が落ちれば中の画面の描画も詰まっている
+const frameLog=[];
+let frameSecond=null,frameCount=0,frameSkip=true;
+function countFrame(time){
+    requestAnimationFrame(countFrame);
+    const second=Math.floor(time/1000);
+    if(frameSecond===null){frameSecond=second;frameCount=1;frameSkip=true;return;}
+    if(second!==frameSecond){
+        if(!frameSkip&&!document.hidden){frameLog.push(frameCount);if(frameLog.length>60)frameLog.shift();}
+        frameSkip=second-frameSecond>1;
+        frameSecond=second;frameCount=0;
+    }
+    frameCount++;
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)frameSecond=null;});
+requestAnimationFrame(countFrame);
+function frameStats(){
+    if(!frameLog.length)return null;
+    const total=frameLog.reduce((sum,count)=>sum+count,0);
+    return {avg:Math.round(total/frameLog.length*10)/10,min:Math.min(...frameLog),seconds:frameLog.length};
+}
 async function sendDisplayInfo(){
-    const info={id:displayId,tab_age_ms:Date.now()-tabStartedAt,page_age_ms:Date.now()-pageLoadedAt,page:currentPath,build:loadedBuild||'',version:currentVersion,screen:[screen.width,screen.height],viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,language:navigator.language};
+    const info={frames:frameStats(),season:currentSeason||'',id:displayId,tab_age_ms:Date.now()-tabStartedAt,page_age_ms:Date.now()-pageLoadedAt,page:currentPath,build:loadedBuild||'',version:currentVersion,screen:[screen.width,screen.height],viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,language:navigator.language};
     try{
         const hints=await navigator.userAgentData?.getHighEntropyValues(['platformVersion','model','fullVersionList']);
         if(hints){
@@ -542,6 +563,7 @@ async function sendDisplayInfo(){
     fetch('/api/displays/info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(info),cache:'no-store'}).catch(()=>{});
 }
 let infoTimer=null;
+setInterval(sendDisplayInfo,60000);
 window.addEventListener('resize',()=>{clearTimeout(infoTimer);infoTimer=setTimeout(sendDisplayInfo,2000);});
 function connectEvents() {
     if(events)events.close();

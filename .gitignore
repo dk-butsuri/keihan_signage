@@ -41,3 +41,4 @@ docker-compose.override.yml
 /docs/artifact/
 /docs/mock/
 /docs/cleanup-plan.md
+/docs/season-tools-plan.md

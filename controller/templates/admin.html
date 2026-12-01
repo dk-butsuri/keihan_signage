@@ -211,9 +211,9 @@ $('login-form').onsubmit=async e=>{
 
 /* いまの表示 */
 // 番組表の「いま効いているもの」の名前（期間は名前を /api/program から引く）
-let periodNames={};
+let periodNames={},decorationNames={};
 async function loadPeriodNames(){
-  try{const r=await fetch('/api/program',{cache:'no-store'});if(r.ok)periodNames=Object.fromEntries((await r.json()).published.periods.map(p=>[p.id,p.name]));}catch{}
+  try{const r=await fetch('/api/program',{cache:'no-store'});if(r.ok){const data=await r.json();periodNames=Object.fromEntries(data.published.periods.map(p=>[p.id,p.name]));decorationNames=Object.fromEntries((data.decorations||[]).map(d=>[d.id,d.label]));}}catch{}
   if(modeStatus)applyMode(modeStatus);
 }
 const INTERRUPT_LABEL={suspended:'京阪が見合わせ時の画面になっている',weather:'気象警報が出ている',keihan:'京阪の運行情報が出ている'};
@@ -327,8 +327,10 @@ function displayRow(c,i){
   const stale=modeStatus?.build&&c.build&&c.build!==modeStatus.build;
   const off=expected.length&&c.page&&!expected.includes(c.page);
   const showing=c.page?`表示中 ${PAGE_LABEL[c.page]||c.page}`+(c.version?`・版 ${c.version}`:''):'';
-  const warn=[off?'番組表の画面と違います（切り替えの途中か、知らせが届いていません）':'',stale?'古い版のままです（読み直しが届いていません）':''].filter(Boolean).join('\n');
-  return row(warn?'warn':'ok',`端末${i+1}`,`${osName(c)}・${browserName(c)}`,[warn,showing,[size,view].filter(Boolean).join('・'),since,c.user_agent].filter(Boolean).join('\n'),warn?'warn':'');
+  const f=c.frames;
+  const drawing=f?`描画 1秒あたり ${f.avg} コマ（直近 ${f.seconds} 秒・いちばん少ない1秒は ${f.min}）`+(c.season?`・装飾 ${decorationNames[c.season]||c.season}`:''):'';
+  const warn=[f&&f.avg<30?'描画が重くなっています（1秒あたり30コマ未満）':'',off?'番組表の画面と違います（切り替えの途中か、知らせが届いていません）':'',stale?'古い版のままです（読み直しが届いていません）':''].filter(Boolean).join('\n');
+  return row(warn?'warn':'ok',`端末${i+1}`,`${osName(c)}・${browserName(c)}`,[warn,showing,drawing,[size,view].filter(Boolean).join('・'),since,c.user_agent].filter(Boolean).join('\n'),warn?'warn':'');
 }
 // applyMode が manifest の label から埋める
 const PAGE_LABEL={};

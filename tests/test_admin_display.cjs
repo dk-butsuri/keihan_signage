@@ -25,7 +25,7 @@ const path=require('node:path');
         const entryOf=id=>M[id].entry;
         const view=(ids,extra={})=>({show:ids.map(id=>({screen:id,entry:entryOf(id)})),screen:ids[0],screens:M,source:'schedule',override_until:null,
             program_source:{kind:'usual',id:null,block:'b-000001'},interrupt:null,transit_disabled:false,transit_view:'full',...extra});
-        let savedConfig, modeRequest, clearRequest=false, transitUp=true;
+        let frames={avg:58.4,min:41,seconds:60}, savedConfig, modeRequest, clearRequest=false, transitUp=true;
         const authed=request=>request.headers()['authorization']==='Bearer secret';
         await page.route('http://admin.test/**',route=>{
             const request=route.request(),pathname=new URL(request.url()).pathname,method=request.method();
@@ -39,10 +39,10 @@ const path=require('node:path');
             }
             if(pathname==='/api/override'&&method==='POST'){modeRequest=JSON.parse(request.postData());return route.fulfill({json:view(modeRequest.show.map(e=>e.screen),{source:'manual',override_until:new Date(Date.now()+3600e3).toISOString()})});}
             if(pathname==='/api/override'&&method==='DELETE'){clearRequest=true;return route.fulfill({json:view(['transit'])});}
-            if(pathname==='/api/program')return route.fulfill({json:{published:{periods:[{id:'p-000001',name:'冬休み前'}]},draft:{},dirty:false}});
+            if(pathname==='/api/program')return route.fulfill({json:{published:{periods:[{id:'p-000001',name:'冬休み前'}]},draft:{},dirty:false,decorations:[{id:'christmas',label:'クリスマス',from:'12-20',to:'12-25'}]}});
             if(pathname==='/api/mode')return route.fulfill({json:view(['transit'])});
             if(pathname==='/api/mode/stream')return route.fulfill({contentType:'text/event-stream',body:''});
-            if(pathname==='/api/displays')return route.fulfill({json:{count:1,connected_since:[now]}});
+            if(pathname==='/api/displays')return route.fulfill({json:{count:1,connected_since:[now],...(authed(request)?{clients:[{since:now,connections:1,user_agent:'TestUA',browser:'Edge 120',platform:'Windows',page:'/transit/',frames,season:frames?'christmas':''}]}:{})}});
             if(pathname==='/transit/api/status')return transitUp?route.fulfill({json:status}):route.fulfill({status:502,json:{detail:'Upstream unreachable'}});
             return route.fulfill({contentType:'text/html',body:'<body style="background:#123"></body>'});
         });
@@ -70,6 +70,16 @@ const path=require('node:path');
         await page.locator('#back-to-schedule').click();
         await page.waitForFunction(()=>document.getElementById('mode-name').textContent==='交通情報');
         assert.equal(clearRequest,true);
+
+        // 端末の描画のコマ数
+        await page.evaluate(()=>refreshStatus());
+        await page.waitForFunction(()=>document.getElementById('status-list').textContent.includes('描画 1秒あたり'));
+        assert.match(await page.locator('#status-list').textContent(),/描画 1秒あたり 58.4 コマ（直近 60 秒・いちばん少ない1秒は 41）・装飾 クリスマス/);
+        assert.doesNotMatch(await page.locator('#status-list').textContent(),/描画が重くなっています/);
+        frames={avg:22.5,min:9,seconds:30};await page.evaluate(()=>refreshStatus());
+        await page.waitForFunction(()=>document.getElementById('status-list').textContent.includes('描画が重くなっています（1秒あたり30コマ未満）'));
+        frames=null;await page.evaluate(()=>refreshStatus());
+        await page.waitForFunction(()=>!document.getElementById('status-list').textContent.includes('描画 1秒あたり'));
 
         // いま効いているもの
         await page.evaluate(v=>applyMode(v),view(['transit']));
