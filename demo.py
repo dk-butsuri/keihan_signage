@@ -173,6 +173,13 @@ async def weather_renderer(scenario_id: str):
     return FileResponse(PLAYER_FILE.with_name("weather.js"), media_type="text/javascript", headers=_HEADERS)
 
 
+@router.api_route("/demo/{scenario_id}/atlas-core.js", methods=["GET", "HEAD"])
+async def atlas_core(scenario_id: str):
+    if _scenario(scenario_id).get("variant") != "atlas":
+        raise HTTPException(404, "このデモに地図はありません")
+    return FileResponse(PLAYER_FILE.with_name("atlas-core.js"), media_type="text/javascript", headers=_HEADERS)
+
+
 @router.api_route("/demo/{scenario_id}/map.json", methods=["GET", "HEAD"])
 async def atlas_map(scenario_id: str):
     if _scenario(scenario_id).get("variant") != "atlas":
@@ -212,6 +219,7 @@ async def signage_clock(request: Request):
 
 
 _ATLAS_FILES = {"player.js": PLAYER_FILE.with_name("demo-clock-atlas.js"),
+                "atlas-core.js": PLAYER_FILE.with_name("atlas-core.js"),
                 "weather.js": PLAYER_FILE.with_name("weather.js"), "map.json": ATLAS_MAP_FILE}
 
 

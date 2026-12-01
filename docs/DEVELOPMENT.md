@@ -337,7 +337,7 @@ docker compose up -d --no-deps transit controller
 実記録は `/demo/power-outage`、各デモのデータは `/demo/<ID>/data` で取得できます。
 
 列車が同じ位置に集中する場合は路線図の行間と上下の配分を詰め、下段の列車カードが
-画面内に収まるようにします。再生操作と全記録時刻の配置は、Playwright が入った環境で
+画面内に収まるようにします。再生操作と全記録時刻の配置は、`tests` で `npm ci` したあと
 `SIGNAGE_DEMO_URL=http://localhost:8880/demo node tests/test_demo_display.cjs` から確認できます。
 `tests/test_demo_scenarios.cjs` では、一覧・想定デモ4種類・デモ切替・スライダーのドラッグとキー操作・画面サイズの違いを確認します。
 `tests/test_demo_intro.cjs` では、発光の立ち上がり、組み上げへの接続と欄・文字の表示順、再生・停止・コマ送り・シーク、デモ切替と画面サイズの違いを確認します。

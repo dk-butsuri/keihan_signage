@@ -26,6 +26,7 @@
 | 画面の中の演出（起動の組み上げ・時報など） | その画面のファイル（`templates/minimal/`） | — |
 | 「いつ・何を出すか」 | **コードではなく番組ページ（`/admin/program`）** | 曜日・時刻・日付の条件分岐を書かない |
 
+- 「測量」の地図の描き方（準備・カメラ・線・霧）は templates/minimal/atlas-core.js にあり、起動イントロ「測量」と時計「測量」（時計・バスだけ・電車だけの画面）が共有している。見た目を変えると両方が変わる。
 - 器（`controller/templates/display.html`）は画面の名前も URL も知らない。画面ごとの
   分岐を器に書かない。画面の性質はすべて manifest で宣言する。
 - 切り替えの演出は3段。①器の汎用フェード（全組み合わせで効く）②画面ごとの登場・退場
@@ -107,8 +108,7 @@
 
 - Python のテストは transit のイメージの中で回す:
   `docker run --rm -v "$PWD":/src:ro -w /src -e PYTHONDONTWRITEBYTECODE=1 --entrypoint sh keihan_signage-transit:latest -c "pip install -q pytest httpx python-multipart; pip install -q -r controller/requirements.txt; python -m pytest -p no:cacheprovider tests -q"`
-- 画面のテストは `node tests/<名前>.cjs`（playwright が要る。`NODE_PATH` でどこかの
-  `node_modules` を指せばよい）。transit が要るものは `SIGNAGE_DEMO_URL` を transit の `/demo` に向ける。
+- 画面のテストは、最初に1回 `cd tests && npm ci`（playwright が入る）。そのあと `node tests/<名前>.cjs`。transit が要るものは `SIGNAGE_DEMO_URL` を transit の `/demo` に向ける。
 - 装飾を足したら `tests/test_season.py` と `tests/test_season_display.cjs` を回す
   （後者はフォルダにある装飾を全部読むので、書き足さなくてよい）。
 - headless Chromium は、器にクリスマスの装飾が出ているとレンダラーが落ちる。器を開く試験では

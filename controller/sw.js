@@ -5,7 +5,7 @@
 const BUILD = '__BUILD__';
 const CACHE = 'signage-' + BUILD;
 const NETWORK_LIMIT_MS = 8000;
-const ATLAS_FILES = ['player.js', 'weather.js', 'map.json'];
+const ATLAS_FILES = ['player.js', 'atlas-core.js', 'weather.js', 'map.json'];
 const PRECACHE = [
   '/',
   '/transit/',

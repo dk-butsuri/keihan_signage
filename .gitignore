@@ -23,6 +23,7 @@ venv/
 tracker_info.txt
 demo-data/*.json
 demo-data/*.tmp
+node_modules/
 
 # IDE
 .vscode/
@@ -39,3 +40,4 @@ docker-compose.override.yml
 /docs/program-plan.md
 /docs/artifact/
 /docs/mock/
+/docs/cleanup-plan.md

@@ -48,7 +48,8 @@
 const base=location.pathname.replace(/\/$/,''),catalog=base.slice(0,base.lastIndexOf('/'));
 document.getElementById('intro-back').href=catalog;
 document.getElementById('intro-demo').addEventListener('change',event=>location.assign(catalog+'/'+event.target.value));
-const script=document.createElement('script');script.src=base+'/player.js';
-script.onerror=()=>{const status=document.querySelector('#atlas-intro [role=status]');status.textContent='イントロを読み込めませんでした。再読み込みしてください。';status.setAttribute('role','alert');};
-document.body.append(script);
+const fail=()=>{const status=document.querySelector('#atlas-intro [role=status]');status.textContent='イントロを読み込めませんでした。再読み込みしてください。';status.setAttribute('role','alert');};
+const core=document.createElement('script');core.src=base+'/atlas-core.js';core.onerror=fail;
+core.onload=()=>{const script=document.createElement('script');script.src=base+'/player.js';script.onerror=fail;document.body.append(script);};
+document.body.append(core);
 </script></body></html>
