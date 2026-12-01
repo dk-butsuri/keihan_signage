@@ -1,0 +1,14 @@
+{
+  "label": "バス「測量」",
+  "entry": "/transit/board/bus/",
+  "item": false,
+  "selectable": false,
+  "enter": "hold",
+  "leave": false,
+  "special": {},
+  "outros": [
+    "atlas"
+  ],
+  "features": "refresh",
+  "transit": true
+}

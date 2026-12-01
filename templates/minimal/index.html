@@ -7,10 +7,13 @@ const config = {{ config | tojson }};
 const openingAssembly={settled:new Set(),failed:new Set(),timer:null};
 const openingAllowed=!config.demo&&!document.hidden&&new URLSearchParams(location.search).get('motion')!=='off';
 document.documentElement.dataset.assembly=openingAllowed?'pending':'skipped';
-// 端末が「測量」の画面から切り替えるときは、裏で読み込まれて合図を待つ（opening.js）。待つあいだがあるので、あきらめるまでを長くする
-const openingHandoff=new URLSearchParams(location.search).get('handoff')==='atlas'&&window.parent!==window;
+// 端末が画面を切り替えるときは、裏で読み込まれて signage:enter まで待つ（?enter=hold。opening.js）。待つあいだがあるので、あきらめるまでを長くする。
+// handoff=atlas は「測量」の画面からのつなぎで、見出しの下線は「測量」の線路がそのまま重なるので引かない
+const openingParams=new URLSearchParams(location.search);
+const openingHold=openingParams.get('enter')==='hold'&&window.parent!==window;
+const openingHandoff=openingHold?openingParams.get('handoff'):null;
 function openingSkipped() {
-    if(openingHandoff)window.parent.postMessage({type:'signage:handoff',state:'skipped'},location.origin);
+    if(openingHold)window.parent.postMessage({type:'signage:screen',state:'skipped'},location.origin);
 }
 if(openingAllowed) {
     document.documentElement.classList.add('assembly-pending');
@@ -18,7 +21,7 @@ if(openingAllowed) {
         if(document.documentElement.dataset.assembly!=='pending')return;
         document.documentElement.dataset.assembly='skipped';document.documentElement.classList.remove('assembly-pending');
         document.dispatchEvent(new Event('signage:assembly-cancel'));openingSkipped();
-    },openingHandoff?20000:2000);
+    },openingHold?20000:2000);
 } else openingSkipped();
 </script>
 <style>html.assembly-pending #screen{visibility:hidden}</style>
@@ -1035,7 +1038,7 @@ if(document.documentElement.dataset.assembly==='pending') {
         required:[...(enabled('trains')?['trains','line']:[]),...(enabled('buses')?['buses']:[]),...(enabled('delays')?['delays']:[])],
         critical:enabled('trains')?['trains','line']:[],
         hasError:()=>[trainData,lineData].some(data=>data?.error),
-        handoff:openingHandoff
+        hold:openingHold,handoff:openingHandoff
     })).catch(()=>{
         clearTimeout(openingAssembly.timer);document.documentElement.dataset.assembly='skipped';
         document.documentElement.classList.remove('assembly-pending');

@@ -9,13 +9,12 @@ services:
     environment:
       - TZ=Asia/Tokyo
       - TRANSIT_URL=http://transit:8000
-      # 時計はデモの時計「測量」を transit から出す（clock/ の旧い時計は使っていない）
+      # 時計はデモの時計「測量」を transit から出す
       - CLOCK_URL=http://transit:8000/clock
       - ADMIN_TOKEN=${ADMIN_TOKEN:-}
     restart: always
     depends_on:
       - transit
-      - clock
 
   transit:
     build: .
@@ -28,10 +27,4 @@ services:
       - TZ=Asia/Tokyo
     env_file:
       - .env
-    restart: always
-
-  clock:
-    build: ./clock
-    expose:
-      - "80"
     restart: always

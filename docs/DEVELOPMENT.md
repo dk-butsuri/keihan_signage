@@ -9,7 +9,7 @@
 ```
 controller  ─── サイネージ全体を制御（モード管理・スケジュール・SSE配信）
 transit     ─── 交通情報表示（列車・バス・遅延）
-clock       ─── 時計表示（transit の /clock/。旧 clock サービスは使っていない）
+            （時計は独立したサービスではなく、transit の /clock/ が出す）
 ```
 
 ### モード
@@ -183,7 +183,7 @@ PyPI に無いので、train_operation_info と同じく GitHub のコミット�
 - 最後に取得できてから10分を過ぎたら `available` を false にして札を消します（画面側でも、10分取得できなければ消します）。
 - 黄色の予告は「気象警報・注意報時系列情報（VPWP50）」の危険度から作ります。pyjmaxml は危険度をコードのまま返すので、
   コードの意味は気象庁の解説資料の別表4（特別警報級50・警報級30・警戒レベル3〜5相当31・41・51）に従って `weather.py` に書いています。
-- 札の描画は `templates/minimal/weather.js` で、サイネージと時計の画面（`clock/index.html`）の両方が読み込みます。
+- 札の描画は `templates/minimal/weather.js` で、サイネージと時計の画面（transit の `/clock/`）の両方が読み込みます。
   時計の画面は controller 経由で開くので、`/transit/api/weather` と `/transit/assets/weather.js` を読みます。
 - `snapshot_dir`（`/app/data/weather_snapshots`）を渡すと、`update()` 1回分の HTTP 応答を解析前の生バイトのまま記録します（2026-11-29 の pyjmaxml から対応）。
   別のコンテナに `./volume/weather_snapshots` を読み取り専用でマウントし、`ReplayingAsyncHttpClient(find_latest_capture("…/jma"))` と
@@ -301,18 +301,9 @@ controller は15秒ごとに接続を確かめ、60秒間成功しなければ�
 
 `/demo/startup-intro-atlas`（`templates/minimal/demo-intro-atlas.js`）は起動イントロの別版「測量」です。シナリオの `variant: "atlas"` で専用のページと再生処理に切り替わり、地図は `/demo/startup-intro-atlas/map.json`（`templates/minimal/demo-intro-atlas-map.json`）から読みます。地図は OpenStreetMap（ODbL）と国土地理院の標高タイル（dem5a）を `tools/build_intro_atlas.py` で加工したもので、取得方法はスクリプト冒頭にあります。画面とページの両方に出典を出しているので消さないでください。建物は学校と駅のまわりだけに絞っています（全域の約1.4万棟を線で描くと1フレームに1秒近くかかったため）。地図の登場は学校から広がる1つの「波」で決まります。各頂点に学校からの距離 `at` を持たせてあり、波が通ってからの秒数で線の明るさ・地形の盛り上がり・建物の伸びを決めています。等高線は読み込み時に標高の格子から作ります。案内画面の組み上げ部分は `demo-intro.js` と同じ処理の写しなので、組み上げの値を変えたら両方そろえてください。`tests/test_demo_intro_atlas.py` と `tests/test_demo_intro_atlas.cjs` で確認します。
 
-`/demo/clock-atlas`（`templates/minimal/demo-clock-atlas.js`）は、同じ地図を背景にした時計です。シナリオの `mode: "clock"` で専用のページに切り替わり、地図は「測量」と同じファイルを読みます。読み込んだ直後に一度だけ「測量」と同じ波で地図を立ち上げ、そのあとは止まりません。視点は向きが一定の速さで回り、見下ろす角度・距離・見る場所がそれぞれ違う周期で揺れます。20秒ごとに学校と駅から交互に波を出し（毎分00秒は学校から）、線路の上の光は時刻だけで決めています（飾りで、実際の列車の位置ではありません）。時刻合わせは `clock/index.html` と同じ `/api/time` です。地図の描き方は `demo-intro-atlas.js` の写しなので、線の見た目を変えたら両方そろえてください。描画に時間がかかる端末では自動で1コマおきに描きます。確認は `tests/test_demo_clock_atlas.cjs`。時刻の下の運行情報（`/transit/api/delays` の `groups`）と、日付の上の気象警報の札（`/transit/api/weather` を `weather.js` で描く）は実際の情報で、1分ごとに取り直し、10分取れなければ消します。平常のときは社名が灰色で並ぶだけです。乱れている路線の一覧は Noto Sans JP で3行ずつ出し、4秒ごとに次の3行へ切り替えます（どの組が出るかは時刻で決まります）。切り替えに気づけるよう、一覧の下の線が4秒かけて左から伸び、切り替わるときは1行ずつ左から引き直します。ページの「想定（荒天の日）」は `severe-weather` の想定データと決め打ちの警報で見え方を確かめるためのものです。サイネージの時計の画面は、このページを transit の `/clock/`（`demo.py` の `signage_clock`）で `signage` を付けて出したものです。見出し・操作の部品・説明を隠して画面いっぱいに出し、地図・`player.js`・`weather.js` は `/clock/` の下から読みます。controller は `CLOCK_URL=http://transit:8000/clock` でここに中継します。旧い `clock/index.html` は使っていません。
+`/demo/clock-atlas`（`templates/minimal/demo-clock-atlas.js`）は、同じ地図を背景にした時計です。シナリオの `mode: "clock"` で専用のページに切り替わり、地図は「測量」と同じファイルを読みます。読み込んだ直後に一度だけ「測量」と同じ波で地図を立ち上げ、そのあとは止まりません。視点は向きが一定の速さで回り、見下ろす角度・距離・見る場所がそれぞれ違う周期で揺れます。20秒ごとに学校と駅から交互に波を出し（毎分00秒は学校から）、線路の上の光は時刻だけで決めています（飾りで、実際の列車の位置ではありません）。時刻合わせは `/api/time` です。地図の描き方は `demo-intro-atlas.js` の写しなので、線の見た目を変えたら両方そろえてください。描画に時間がかかる端末では自動で1コマおきに描きます。確認は `tests/test_demo_clock_atlas.cjs`。時刻の下の運行情報（`/transit/api/delays` の `groups`）と、日付の上の気象警報の札（`/transit/api/weather` を `weather.js` で描く）は実際の情報で、1分ごとに取り直し、10分取れなければ消します。平常のときは社名が灰色で並ぶだけです。乱れている路線の一覧は Noto Sans JP で3行ずつ出し、4秒ごとに次の3行へ切り替えます（どの組が出るかは時刻で決まります）。切り替えに気づけるよう、一覧の下の線が4秒かけて左から伸び、切り替わるときは1行ずつ左から引き直します。ページの「想定（荒天の日）」は `severe-weather` の想定データと決め打ちの警報で見え方を確かめるためのものです。サイネージの時計の画面は、このページを transit の `/clock/`（`demo.py` の `signage_clock`）で `signage` を付けて出したものです。見出し・操作の部品・説明を隠して画面いっぱいに出し、地図・`player.js`・`weather.js` は `/clock/` の下から読みます。controller は `CLOCK_URL=http://transit:8000/clock` でここに中継します。
 
 `/demo/bus-atlas` と `/demo/train-atlas` は同じページ・同じ `demo-clock-atlas.js` で、シナリオの `board`（`bus` / `train`）を `#atlas-clock` の `data-board` で受け取り、左の面に発車案内を出します。時計は右上に小さく置き、地図はカメラの `anchor` を右へ寄せ、左の面は横向きのグラデーションで沈めます。案内は `/transit/api/buses` か `/transit/api/trains` を運行情報・気象警報と一緒に30秒ごとに取り直し、10分取れなければ「取得できていません」に替えます。行の書き方（バスの残り分数の読み方、列車の種別の色、到着予測が立たないときは遅れを右に出すなど）は `index.html` に合わせてあります。入りきらない行は、警報と運行情報を描いたあとに丸ごと隠します。ページの「想定（平常の日）」「想定（荒天の日）」は `normal` / `severe-weather` の想定データを使います（デモは平常の日で開きます）。サイネージ用は transit の `/board/bus/`・`/board/train/`（`demo.py` の `signage_board`）です。controller は `_transit_view()` で、列車とバスの片方だけがオンなら `transit_view` を `bus` / `train` にし、端末（`display.html`）は交通情報の時間帯にその画面を開きます。京阪が見合わせ時の画面のとき（transit の `/api/status` の `trains.suspended` を `schedule_loop` が30秒ごとに読む）は `full` に戻し、いつもの画面の専用表示を出します。確認は `tests/test_demo_board_atlas.cjs` と `tests/test_controller_proxy.py`。
-
-端末（`controller/templates/display.html`）が時計・バス・電車の「測量」（`/clock/`・`/transit/board/*/`）から交通情報の画面（`/transit/`）へ切り替えるときは、起動イントロ「測量」の後半でつなぎます（handoff）。やりとりは `postMessage` で、順に次のとおりです。
-
-1. 端末は表の iframe を「測量」のまま残し、裏に透明な iframe で `/transit/?handoff=atlas` を開く
-2. 交通情報の画面（`index.html`・`opening.js`）は、組み上げの準備ができても始めず、親に `{type:'signage:handoff',state:'ready',rule}` を送る。`rule` は見出しの下線の位置（端末の画面の座標）。合図を待つので、あきらめるまでの時間は2秒でなく20秒
-3. 端末は「測量」に `{type:'signage:outro',rule}` を送る。「測量」（`demo-clock-atlas.js` の `playOutro`）は、文字を消し、準急を香里園に止め、真上へ回り込んで線路を `rule` の位置の線に重ね、地図を消す（約3.2秒）。最後のコマ（線だけ）で止めて `{type:'signage:outro',state:'done'}` を返す。動きは `demo-intro-atlas.js` の「到着」「寄る」と同じ値
-4. 端末は交通情報の画面に `{type:'signage:handoff-go'}` を送る。交通情報の画面は見出しの下線を引かずに（最初から出したまま）組み上げを始め、`running` を返す。端末はそこで裏の iframe を表に出し、「測量」の iframe を消す
-
-交通情報の画面が `skipped`（見合わせ時の画面・取得エラーなど）を返したら、後半を流さずにすぐ入れ替えます。「測量」が8秒返事をしなければ組み上げに進み、20秒で何が来なくても入れ替えます。途中で別の画面に切り替わったら、裏の iframe を捨てます。デモのページでは「交通情報の画面への切り替え」で後半だけを試せます（下線の位置は 1920×1080 の交通情報の画面の値）。確認は `tests/test_handoff_display.cjs`（`SIGNAGE_DEMO_URL` に transit のデモ）で、端末の入れ替え・途中の切り替え・返事がないとき、交通情報の画面が合図まで待つこと、「測量」の最後のコマが交通情報の画面の下線と同じ画素になることを確かめます。
 
 「測量」の時計・バス・電車の画面は、交通情報の画面と同じく16:8〜16:10で画面いっぱいに描きます（`demo-clock-atlas.js` の `layout()`）。1920×1080 から増えた分は、横は右の地図の側へ、縦は上下に半分ずつ足し、文字は縦の中央に寄せます（CSS の `--dy`）。範囲の外の比率は近いほうの比率のまま縮めて中央に置きます。確認は `tests/test_atlas_aspect.cjs`。地図と一緒に動く文字（地点名・座標・距離の輪の数字）は、`fillText` だと整数の画素にそろって1画素ずつ跳ねて見えるため、`smoothText()` で一度だけ小さな canvas に描いて `drawImage` で小数の位置に置いています。
 
@@ -353,6 +344,56 @@ docker compose up -d --no-deps transit controller
 `tests/test_demo_chime.cjs` では、時報「本線」とわくわく版の離れる順序、時刻の出方、秒の境目と00秒での切り替え、0時の日付の切り替え、発車案内への戻り、再生・コマ送りと狭い画面を確認します。
 `tests/test_opening_display.cjs` では、本番の初回演出の順序、完了後の配置一致、縮小・端数の画面寸法、後片付け、更新・リサイズ・非表示での中断、取得失敗・準備待ち・演出OFFを確認します。
 
+### 画面パッケージ
+
+端末の器（`controller/templates/display.html`）は、画面の名前も URL も知りません。画面1つ = `templates/screens/<id>/` のフォルダ1つで、`manifest.json` を必ず持ちます（`<id>` は `[a-z0-9-]+`）。transit の `screens.py` が `catalog()` で全キーの型を検証して読み（`manifest.json` が無い・壊れているフォルダは載せない）、`/api/status` の `screens`（`id` 順）に載せます。controller は30秒ごとの確認のついでにそれを `screen_catalog` に読み、`/api/mode` とその配信に `screen`（いま出す画面の id）と `screens`（id → manifest）を入れます。`screen` は `mode` と `_transit_view()` から決まります（時計 → `clock`、交通情報 → `transit`、片方だけオンなら `board-bus` / `board-train`）。
+
+| キー | 意味 |
+|---|---|
+| `label` | 管理画面での名前 |
+| `entry` | 器から見た URL。`/` で終わる |
+| `item` | 素材を1件受け取る画面か（段階3以降。いまは全部 false） |
+| `selectable` | 番組表の選択肢に出すか。偽は自動で選ばれる画面 |
+| `enter` | `hold`: 登場の演出がある（下の合図に従う）。`none`: 無い |
+| `leave` | 退場の演出があるか |
+| `special` | 「この画面から来たときは、この名前の専用演出」。キーは元の画面の id |
+| `outros` | この画面が元の画面として流せる専用演出の名前 |
+| `features` | 表示する情報が変わったとき、器が画面を `reload`（読み直す）/ `refresh`（`signage:refresh` を送る）/ `ignore`（何もしない）のどれにするか |
+| `transit` | 交通情報の系統の画面か |
+
+いまの4つは `transit`・`clock`・`board-bus`・`board-train` です。画面のファイル自体は今の場所のまま（デモと共有）で、`entry` がその URL を指します。transit は `/screens/<id>/<ファイル名>` でも配ります（`.html .js .css .svg .png .webp` の、実在するファイル名に一致したものだけ。controller 経由では `/transit/screens/<id>/...`）。画面を足すときは、そのフォルダを置いて transit を作り直せば、controller と管理画面には次の確認（30秒以内）で載ります。
+
+### 器と画面の合図
+
+`postMessage`（origin は同一）でやりとりします。
+
+| 向き | type | 中身 |
+|---|---|---|
+| 器 → 画面 | `signage:enter` | 登場を始める |
+| 器 → 画面 | `signage:leave` | 退場を始める（`leave` が真の画面） |
+| 器 → 画面 | `signage:outro` | `name`・`rule`。専用演出 `name` の、元の画面側の後半を流す |
+| 器 → 画面 | `signage:season` / `signage:refresh` | 季節の装飾 / 情報の取り直し |
+| 画面 → 器 | `signage:screen` | `state`: `ready`（このとき `rule`＝見出しの下線の位置があれば渡す）・`entering`・`entered`・`left`・`skipped` |
+| 画面 → 器 | `signage:outro` | `state`: `done` / `unavailable` |
+| 画面 → 器 | `signage:season-request` / `signage:error` | 季節の問い合わせ / エラーの報告 |
+
+画面側は URL の印で動きを変えます。
+
+- `?enter=hold`: 読み込んで最初のコマまで描き、`ready` を送って `signage:enter` を待つ。`signage:enter` で登場を流し、始めたら `entering`、終わったら `entered` を送る。登場できない状態（見合わせの画面・取得エラー・`motion=off`・ページが裏）なら登場を飛ばして `skipped` を送る。交通情報の画面は合図を待つので、あきらめるまでの時間は2秒でなく20秒
+- `?enter=hold&handoff=<名前>`: 上に加えて、専用演出の次の画面側として振る舞う。交通情報の `atlas` は、見出しの下線を引かずに組み上げる（「測量」の線路がそのまま下線に重なるため）
+- 親が無いとき（`window.parent === window`。デモ・単独で開いたとき）は印を無視して今までどおり動く
+
+交通情報の画面は `index.html` と `opening.js`、「測量」の画面は `demo-clock-atlas.js` がこれを実装しています。「測量」は `?enter=hold` で、立ち上げを始めずに最初のコマ（時計も地図も出ていない）を描いて待ちます。`signage:enter` で立ち上げを始め、`SPEC.clock.start + SPEC.clock.fade` 秒後に `entered` を送ります。
+
+器の切り替え（`switchTo(画面id)`）は次の順です。
+
+1. 出そうとしている画面と同じなら何もしない。切り替えの途中で別の画面に変わったら、裏の iframe を捨てて最初からやり直す
+2. 再接続画面が出ている・ページが裏（`document.hidden`）・初回の読み込みのどれかなら、iframe の `src` を `entry`（印なし）にして終わり（画面は自分で登場を流す）
+3. 専用演出（次の画面の `special[今の画面id]` があり、今の画面の `outros` にその名前があるとき）: 次の画面を裏の iframe（`opacity:0`）に `?enter=hold&handoff=<名前>` で読み込む → `ready` が来たら今の画面に `signage:outro` を送る → 今の画面から `done` / `unavailable` が来たら（8秒返事がなければ）次の画面に `signage:enter` を送る → 次の画面から `entering` / `entered` / `skipped` が来たら入れ替える（`skipped` なら後半を流さずにすぐ入れ替える）。20秒で何が来なくても入れ替える。いまは時計・バス・電車 → 交通情報だけで、「測量」（`playOutro`）が文字を消し、準急を香里園に止め、真上へ回り込んで線路を `rule` の位置の線に重ね、地図を消す（約3.2秒）。動きは `demo-intro-atlas.js` の「到着」「寄る」と同じ値
+4. それ以外: 次の画面を裏の iframe に読み込み（`enter` が `hold` なら `?enter=hold`）、準備ができるまで待つ（`hold` の画面は `ready`、`none` の画面は iframe の `load` から300ミリ秒後。15秒でできたものとみなす）。今の画面の `leave` が真なら `signage:leave` を送って `left` を待つ（3秒まで）。そのあと `hold` の画面はすぐ入れ替えて `signage:enter` を送り、`none` の画面は600ミリ秒のフェードで入れ替える
+
+つまり交通情報 → 時計は、時計の読み込みが済んでから入れ替わり、そのあと時計の登場（地図の立ち上げ）が始まります。デモのページでは「交通情報の画面への切り替え」で専用演出の後半だけを試せます（下線の位置は 1920×1080 の交通情報の画面の値）。確認は `tests/test_handoff_display.cjs`（`SIGNAGE_DEMO_URL` に transit のデモ。専用演出の入れ替え・途中の切り替え・返事がないとき、交通情報の画面が合図まで待つこと、「測量」の最後のコマが交通情報の画面の下線と同じ画素になることと、「測量」が `?enter=hold` で待つこと）、`tests/test_screen_switch.cjs`（4 の手順）、`tests/test_screens.py`（`catalog()` の検証と `screen` の決め方）。
+
 ## エンドポイント（controller）
 
 | エンドポイント | 説明 |
@@ -372,7 +413,7 @@ docker compose up -d --no-deps transit controller
 | `GET /api/config/json`・`PUT /api/config/json` | config.yml を JSON で読み書き（書き込みは要 Bearer トークン。コメントは残らない） |
 | `GET /transit/api/status` | 列車・バス・運行情報を最後に取得できた時刻、エラー、見合わせ判定（管理画面の「動作状況」） |
 | `GET /transit/...` | transit サービスへのプロキシ |
-| `GET /clock/...` | 時計の画面（`CLOCK_URL`、既定の構成では transit の `/clock/`）へのプロキシ |
+| `GET /clock/...` | 時計の画面（`CLOCK_URL`、既定は transit の `/clock/`）へのプロキシ |
 
 ### 手動モード変更
 
@@ -408,13 +449,13 @@ curl -X POST http://localhost:8880/api/mode \
 schedule_loop（30秒ごと）
     │ スケジュール評価
     ▼
-broadcast_mode
-    │ SSE プッシュ
+broadcast_status
+    │ SSE プッシュ（mode・screen・screens・features・season ほか）
     ▼
-display.html（クライアント）─── iframe の src を切替
+display.html（クライアント）─── status.screen と status.screens の manifest に従って iframe を切替
 ```
 
-管理画面からの手動変更も同じ `broadcast_mode` を経由して SSE で配信されます。
+管理画面からの手動変更も同じ `broadcast_status` を経由して SSE で配信されます。端末は `status.screen` の画面を、manifest の `entry` で開きます。切り替えの手順と画面側の約束は「画面パッケージ」「器と画面の合図」の節にあります。
 
 ## 季節の装飾
 

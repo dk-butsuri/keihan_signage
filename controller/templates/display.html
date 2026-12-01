@@ -52,7 +52,6 @@
 </div>
 </div>
 <script>
-var currentMode = 'transit';
 var lastOk = Date.now();
 var firstFailure = null;
 var failures = 0;
@@ -75,53 +74,116 @@ function scaleScreen() {
     content.style.top=Math.max(0,(innerHeight-height*scale)/2)+'px';
 }
 window.addEventListener('resize',scaleScreen);scaleScreen();
-// 列車とバスの片方だけがオンのときは、交通情報の代わりにその発車案内の画面を出す
-function screenPath(mode, view) {
-    return mode==='transit' && (view==='bus' || view==='train') ? '/transit/board/'+view+'/' : '/'+mode+'/';
-}
+// 画面（screens）は controller が配る manifest の一覧。何を・どこに出すかは manifest に従い、ここには画面の名前も URL も書かない。
+// currentScreen は出そうとしている画面、shownScreen は #f に実際に出ている画面（切り替えの途中だけ違う）
+var screens = {};
+var currentScreen = null, shownScreen = null;
 var currentPath = '/transit/';
-// 時計・バス・電車の「測量」から交通情報の画面へ切り替えるときは、起動イントロ「測量」の後半でつなぐ。
-// 交通情報の画面を裏の iframe（handoff）で読み込み、準備ができたら「測量」の画面に後半（準急が香里園に止まり、
-// 真上へ回り込んで線路が見出しの下線になる）を流させる。終わったら交通情報の画面に組み上げを始めさせ、
-// 始まった瞬間に入れ替える。どこかで返事が来なければ、そのまま入れ替える。
-const ATLAS_PATHS=['/clock/','/transit/board/bus/','/transit/board/train/'];
-const HANDOFF_LIMIT_MS=20000, OUTRO_LIMIT_MS=8000;
-var handoff = null;
-function handoffAllowed(from, to) {
-    return to==='/transit/' && ATLAS_PATHS.includes(from) && $('reconnecting-screen').hidden && !document.hidden;
+const SWITCH_LIMIT_MS=20000, OUTRO_LIMIT_MS=8000, READY_LIMIT_MS=15000, LEFT_LIMIT_MS=3000, FADE_MS=600, LOAD_SETTLE_MS=300;
+var pending = null;
+function directSwitch() {
+    return !$('reconnecting-screen').hidden || document.hidden;
 }
-function startHandoff(path) {
+function cancelSwitch() {
+    if(!pending)return;
+    for(const timer of pending.timers)clearTimeout(timer);
+    pending.frame.remove();pending=null;
+    currentScreen=shownScreen;currentPath=shownScreen?screens[shownScreen].entry:currentPath;
+}
+function openNext(id, query) {
     const frame=document.createElement('iframe');
-    frame.className='next';frame.setAttribute('aria-hidden','true');frame.src=path+'?handoff=atlas';
+    frame.className='next';frame.setAttribute('aria-hidden','true');frame.src=screens[id].entry+query;
     $('f').after(frame);
-    handoff={frame,outro:false,timer:setTimeout(finishHandoff,HANDOFF_LIMIT_MS),outroTimer:null};
+    pending={id,frame,timers:[],outro:false,swapped:false};
+    return frame;
 }
-function cancelHandoff() {
-    if(!handoff)return;
-    clearTimeout(handoff.timer);clearTimeout(handoff.outroTimer);handoff.frame.remove();handoff=null;
+function later(callback, ms) {
+    const state=pending,timer=setTimeout(()=>{if(pending===state)callback();},ms);
+    pending.timers.push(timer);return timer;
 }
-function releaseHandoff() {
-    if(!handoff)return;
-    clearTimeout(handoff.outroTimer);
-    handoff.frame.contentWindow?.postMessage({type:'signage:handoff-go'},location.origin);
-}
-function finishHandoff() {
-    if(!handoff)return;
-    const {frame,timer,outroTimer}=handoff;handoff=null;clearTimeout(timer);clearTimeout(outroTimer);
+// 次の画面を表に出す。今の iframe を消し、次の iframe を表の #f にする
+function swapIn() {
+    if(!pending)return null;
+    const {id,frame,timers}=pending;pending=null;timers.forEach(clearTimeout);
     const old=$('f');old.removeAttribute('id');
-    frame.id='f';frame.className='';frame.removeAttribute('aria-hidden');old.remove();
+    frame.id='f';frame.className='';frame.style.transition='';frame.style.opacity='';frame.removeAttribute('aria-hidden');old.remove();
+    shownScreen=id;
+    return frame;
+}
+function sendTo(frame, message) {
+    frame?.contentWindow?.postMessage(message,location.origin);
+}
+// 専用演出: 次の画面を裏で読み込み、準備ができたら今の画面に後半（outro）を流させ、終わったら次の画面に登場（enter）させる
+function startSpecial(id, name) {
+    openNext(id,'?enter=hold&handoff='+encodeURIComponent(name));
+    pending.name=name;
+    later(swapIn,SWITCH_LIMIT_MS);
+}
+function releaseSpecial() {
+    if(!pending||pending.released)return;
+    pending.released=true;
+    sendTo(pending.frame,{type:'signage:enter'});
+}
+// 汎用: 次の画面を裏で読み込み、準備ができてから入れ替える
+function startPlain(id) {
+    const next=screens[id],from=screens[shownScreen],hold=next.enter==='hold';
+    const frame=openNext(id,hold?'?enter=hold':'');
+    pending.plain=true;
+    const state=pending;
+    const ready=()=>{
+        if(pending!==state||state.readied)return;
+        state.readied=true;
+        if(from.leave) {
+            sendTo($('f'),{type:'signage:leave'});
+            state.leaving=true;later(show,LEFT_LIMIT_MS);
+        } else show();
+    };
+    const show=()=>{
+        if(pending!==state||state.swapped)return;
+        state.swapped=true;
+        if(hold) {
+            sendTo(swapIn(),{type:'signage:enter'});
+        } else {
+            frame.style.transition='opacity '+FADE_MS+'ms';frame.style.opacity='1';
+            later(swapIn,FADE_MS);
+        }
+    };
+    state.ready=ready;state.show=show;
+    later(ready,READY_LIMIT_MS);
+    if(!hold)frame.addEventListener('load',()=>{if(pending===state)later(ready,LOAD_SETTLE_MS);});
+}
+function switchTo(id) {
+    if(!screens[id]||id===currentScreen)return;
+    cancelSwitch();
+    if(id===currentScreen)return;
+    const from=shownScreen,screen=screens[id];
+    const direct=from===null||directSwitch(),name=from&&!direct?screen.special[from]:null;
+    currentScreen=id;currentPath=screen.entry;
+    if(typeof sendDisplayInfo==='function')setTimeout(sendDisplayInfo,0);
+    if(direct) {
+        if($('f').getAttribute('src')!==currentPath)$('f').src=currentPath;
+        shownScreen=id;
+    } else if(name && screens[from].outros.includes(name))startSpecial(id,name);
+    else startPlain(id);
+    lastOk=Date.now();firstFailure=null;failures=0;attempts=[];
+    $('reconnecting-screen').hidden=true;
 }
 window.addEventListener('message',event=>{
-    if(!handoff||event.origin!==location.origin)return;
+    if(!pending||event.origin!==location.origin)return;
     const data=event.data||{};
-    if(event.source===handoff.frame.contentWindow && data.type==='signage:handoff') {
-        if(data.state==='ready' && !handoff.outro) {
-            handoff.outro=true;
-            $('f').contentWindow?.postMessage({type:'signage:outro',rule:data.rule},location.origin);
-            handoff.outroTimer=setTimeout(releaseHandoff,OUTRO_LIMIT_MS);
-        } else if(['running','completed','skipped'].includes(data.state)) finishHandoff();
-    } else if(event.source===$('f').contentWindow && data.type==='signage:outro' && ['done','unavailable'].includes(data.state)) {
-        releaseHandoff();
+    if(event.source===pending.frame.contentWindow && data.type==='signage:screen') {
+        if(pending.plain) {
+            if(data.state==='ready')pending.ready();
+            else if(['entering','entered','skipped'].includes(data.state)) {pending.readied=true;pending.swapped=true;swapIn();}
+        } else if(data.state==='ready' && !pending.outro) {
+            pending.outro=true;
+            sendTo($('f'),{type:'signage:outro',name:pending.name,rule:data.rule});
+            later(releaseSpecial,OUTRO_LIMIT_MS);
+        } else if(['entering','entered','skipped'].includes(data.state))swapIn();
+    } else if(pending.plain && event.source===$('f').contentWindow && data.type==='signage:screen' && data.state==='left' && pending.leaving) {
+        pending.show();
+    } else if(!pending.plain && event.source===$('f').contentWindow && data.type==='signage:outro' && ['done','unavailable'].includes(data.state)) {
+        releaseSpecial();
     }
 });
 // 季節の装飾は controller が決める。画面（iframe）は読み込まれるたびに聞いてくるので答え、変わったら出ている画面に知らせる
@@ -138,18 +200,6 @@ function setSeason(season) {
 window.addEventListener('message',event=>{
     if(event.origin===location.origin && event.data?.type==='signage:season-request')sendSeason(event.source);
 });
-function setMode(mode, view) {
-    if (!['transit','clock'].includes(mode)) return;
-    const path=screenPath(mode, view);
-    if (path === currentPath) return;
-    const from=currentPath;
-    cancelHandoff();
-    currentMode=mode;currentPath=path;
-    if(typeof sendDisplayInfo==='function')setTimeout(sendDisplayInfo,0);
-    if(handoffAllowed(from, path))startHandoff(path);else $('f').src=path;
-    lastOk=Date.now();firstFailure=null;failures=0;attempts=[];
-    $('reconnecting-screen').hidden=true;
-}
 function setClockDigits(element, text) {
     if (element.childElementCount !== text.length) {
         element.replaceChildren(...Array.from(text, character => {
@@ -176,20 +226,20 @@ function updateDisplay() {
     const elapsed=firstFailure===null?0:Math.max(0,Math.floor((now-firstFailure)/1000));
     $('elapsed-minutes').textContent=Math.floor(elapsed/60);$('elapsed-seconds').textContent=elapsed%60;
     $('failure-since').textContent=firstFailure===null?'—':timeText(firstFailure);
-    $('check-target').textContent='/'+currentMode;$('last-ok').textContent=timeText(lastOk);
+    $('check-target').textContent=currentPath.replace(/\/$/,'');$('last-ok').textContent=timeText(lastOk);
 }
 function recordFailure(code,detail) {
     const now=Date.now();if(firstFailure===null)firstFailure=now;failures++;
     attempts.unshift({number:failures,time:now,code,detail});attempts=attempts.slice(0,7);
-    const cause=$('failure-cause'),description=$('failure-description');
+    const cause=$('failure-cause'),description=$('failure-description'),server=currentPath.split('/')[1]||'transit';
     if(code==='—') {
         cause.textContent='サーバーまで届きません';
         description.textContent='この画面の端末のネットワークか、外への接続が止まっています。';
     } else if(code===502 && detail==='Upstream unreachable') {
-        cause.textContent=`表示サーバー（${currentMode}）が応答しません`;
-        description.textContent=`中継（controller）までは届いています。${currentMode} が止まっているか、再起動中です。`;
+        cause.textContent=`表示サーバー（${server}）が応答しません`;
+        description.textContent=`中継（controller）までは届いています。${server} が止まっているか、再起動中です。`;
     } else {
-        cause.textContent=`表示サーバー（${currentMode}）がエラーを返しています（HTTP ${code}）`;
+        cause.textContent=`表示サーバー（${server}）がエラーを返しています（HTTP ${code}）`;
         description.textContent='';
     }
     const list=$('attempts');list.replaceChildren();
@@ -205,24 +255,24 @@ function recordFailure(code,detail) {
 async function healthCheck() {
     if(checkInFlight)return;
     checkInFlight=true;nextCheckAt=Date.now()+CHECK_INTERVAL_MS;
-    const mode=currentMode,controller=new AbortController();
+    const target=currentPath,controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),10000);
     try {
-        const response=await fetch('/'+mode,{signal:controller.signal,cache:'no-store'});
-        if(mode!==currentMode)return;
+        const response=await fetch(target,{signal:controller.signal,cache:'no-store'});
+        if(target!==currentPath)return;
         if(response.status<500) {
             const reconnecting=!$('reconnecting-screen').hidden;
             const outageStart=firstFailure;
             lastOk=Date.now();firstFailure=null;failures=0;attempts=[];
             $('reconnecting-screen').hidden=true;
-            if(reconnecting){reportOutage(outageStart);cancelHandoff();$('f').src=currentPath;}
+            if(reconnecting){reportOutage(outageStart);cancelSwitch();$('f').src=currentPath;}
         } else {
             let detail=response.statusText;
             try {const data=await response.json();if(typeof data.detail==='string')detail=data.detail;} catch(error) {if(controller.signal.aborted)throw error;}
-            if(mode===currentMode)recordFailure(response.status,detail);
+            if(target===currentPath)recordFailure(response.status,detail);
         }
     } catch(error) {
-        if(mode===currentMode)recordFailure('—',controller.signal.aborted?'応答なし（10秒でタイムアウト）':'接続できません');
+        if(target===currentPath)recordFailure('—',controller.signal.aborted?'応答なし（10秒でタイムアウト）':'接続できません');
     } finally {clearTimeout(timer);checkInFlight=false;updateDisplay();}
 }
 // 端末と中の画面で起きたエラーを、同じものは回数にまとめて controller に送る（管理画面の「端末のエラー」）。
@@ -274,23 +324,25 @@ function checkBuild(data) {
     if (loadedBuild === null) { loadedBuild = data.build; setTimeout(sendDisplayInfo,0); return; }
     if (data.build !== loadedBuild) location.reload();
 }
-// 交通情報の画面は読み込んだときの設定で欄を組むので、表示する情報が変わったら読み直す。
-// 「測量」の画面は欄を毎回 API から決めるので、取り直させるだけでよい（読み直すと地図の準備からやり直しになる）
+// 表示する情報が変わったときの扱いは画面ごとに manifest の features で決まる。
+// reload: 読み込んだときの設定で欄を組む画面なので読み直す。refresh: 欄を毎回 API から決めるので取り直させるだけでよい（読み直すと地図の準備からやり直しになる）
 var currentFeatures = null;
 function setFeatures(features) {
     if (!features) return;
     const key=JSON.stringify(features), changed=currentFeatures!==null && key!==currentFeatures;
     currentFeatures=key;
-    if (!changed || handoff || !$('reconnecting-screen').hidden) return;
-    if (currentPath==='/transit/') $('f').src=currentPath;
-    else $('f').contentWindow?.postMessage({type:'signage:refresh'},location.origin);
+    if (!changed || pending || !$('reconnecting-screen').hidden) return;
+    const mode=screens[shownScreen]?.features;
+    if (mode==='reload') $('f').src=currentPath;
+    else if (mode==='refresh') sendTo($('f'),{type:'signage:refresh'});
 }
 var currentVersion = '';
 function applyStatus(data) {
     currentVersion=data.version||currentVersion;
     checkBuild(data);setSeason(data.season);
     const path=currentPath;
-    setMode(data.mode,data.transit_view);
+    if(data.screens)screens=data.screens;
+    switchTo(data.screen);
     // 画面ごと切り替わったときは、新しい画面がいまの設定で読み込まれる
     if (currentPath!==path && data.features) currentFeatures=JSON.stringify(data.features);
     else setFeatures(data.features);

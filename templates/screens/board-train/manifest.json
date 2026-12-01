@@ -1,0 +1,14 @@
+{
+  "label": "電車「測量」",
+  "entry": "/transit/board/train/",
+  "item": false,
+  "selectable": false,
+  "enter": "hold",
+  "leave": false,
+  "special": {},
+  "outros": [
+    "atlas"
+  ],
+  "features": "refresh",
+  "transit": true
+}

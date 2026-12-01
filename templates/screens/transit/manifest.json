@@ -1,0 +1,16 @@
+{
+  "label": "交通情報",
+  "entry": "/transit/",
+  "item": false,
+  "selectable": true,
+  "enter": "hold",
+  "leave": false,
+  "special": {
+    "clock": "atlas",
+    "board-bus": "atlas",
+    "board-train": "atlas"
+  },
+  "outros": [],
+  "features": "reload",
+  "transit": true
+}

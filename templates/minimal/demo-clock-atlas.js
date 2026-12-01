@@ -1038,6 +1038,27 @@
     playOutro(event.data.rule).then(() => reply('done'));
   });
 
+  /* 端末（display.html）が ?enter=hold で読み込んだときは、最初のコマまで描いて ready を送り、signage:enter まで立ち上げを始めない。
+     登場できない状態（ページが裏・motion=off）なら、待たずに始めて skipped を送る。親が無いとき（デモ・単独）は今までどおり。 */
+  const holdParams = new URLSearchParams(location.search);
+  const hold = holdParams.get('enter') === 'hold' && window.parent !== window;
+  let held = false, enterEarly = false;
+  const tell = state => { if (hold) window.parent.postMessage({ type: 'signage:screen', state }, location.origin); };
+  function enter() {
+    held = false; start(); tell('entering');
+    setTimeout(() => tell('entered'), (SPEC.clock.start + SPEC.clock.fade) * 1000);
+  }
+  window.addEventListener('message', event => {
+    if (!hold || event.source !== window.parent || event.origin !== location.origin || event.data?.type !== 'signage:enter') return;
+    if (held) enter(); else enterEarly = true;
+  });
+  function begin() {
+    if (!hold) { start(); return; }
+    if (document.hidden || holdParams.get('motion') === 'off') { start(); tell('skipped'); return; }
+    if (enterEarly) { enter(); return; }
+    held = true; render(0, Date.now() + offset); tell('ready');
+  }
+
   const resize = () => {
     const changed = layout();
     /* 案内の面の高さが変わったら、入りきる行数を数え直す。止めて描いている（renderAt）ときは描き直す。 */
@@ -1086,7 +1107,7 @@
     ready = true; resize();
     root.querySelectorAll('button').forEach(button => button.disabled = false);
     status.textContent = '';
-    start(); syncTime(); setInterval(syncTime, 5 * 60 * 1000);
+    begin(); syncTime(); setInterval(syncTime, 5 * 60 * 1000);
     const weatherScript = document.createElement('script');
     weatherScript.src = base + '/weather.js'; weatherScript.onload = weatherScript.onerror = loadInfo;
     document.body.append(weatherScript);

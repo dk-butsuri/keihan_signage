@@ -1,14 +1,16 @@
 import {createScreenAssembly} from './assembly.js';
 
-/* handoff: 端末（controller の display.html）が「測量」の画面から切り替えるとき、この画面を裏で読み込んでおく。
-   準備ができたら親に ready と見出しの下線の位置を伝え、「測量」の画面の後半が終わって go が届いてから組み上げる。
-   下線は「測量」の線路がそのまま重なるので、組み上げでは引かない。状態（running・completed・skipped）も親に伝える。 */
-export function startOpening({doc,boot,required,critical,hasError,handoff=false}) {
+/* hold: 端末（controller の display.html）が画面を切り替えるとき、この画面を裏で読み込んでおく。
+   準備ができたら親に ready と見出しの下線の位置を伝え、signage:enter が届いてから組み上げる。
+   handoff が atlas のとき（「測量」の画面から切り替えるとき）は、下線は「測量」の線路がそのまま重なるので組み上げでは引かない。
+   状態（entering・entered・skipped）も親に伝える。 */
+export function startOpening({doc,boot,required,critical,hasError,hold=false,handoff=null}) {
     const root=doc.documentElement,win=doc.defaultView,screen=doc.getElementById('screen');
     if(root.dataset.assembly!=='pending')return;
-    let assembly=null,preparing=false,fontsReady=false,finished=false,released=!handoff,announced=false;
+    let assembly=null,preparing=false,fontsReady=false,finished=false,released=!hold,announced=false;
     const observer=new MutationObserver(consider);
-    const tell=(state,extra={})=>{if(handoff)win.parent.postMessage({type:'signage:handoff',state,...extra},win.location.origin);};
+    const states={running:'entering',completed:'entered'};
+    const tell=(state,extra={})=>{if(hold)win.parent.postMessage({type:'signage:screen',state:states[state]||state,...extra},win.location.origin);};
     function finish(state) {
         if(finished)return;finished=true;
         root.dataset.assembly=state;clearTimeout(boot.timer);observer.disconnect();
@@ -23,7 +25,7 @@ export function startOpening({doc,boot,required,critical,hasError,handoff=false}
     function cancel(){finish('skipped');}
     function visibility(){if(doc.hidden)cancel();}
     function message(event) {
-        if(event.source!==win.parent||event.origin!==win.location.origin||event.data?.type!=='signage:handoff-go')return;
+        if(event.source!==win.parent||event.origin!==win.location.origin||event.data?.type!=='signage:enter')return;
         released=true;consider();
     }
     /* 見出しの下線の位置（端末の画面の座標）。線の太さは画面の縮尺ぶん細くなる。 */
@@ -45,7 +47,7 @@ export function startOpening({doc,boot,required,critical,hasError,handoff=false}
             if(root.dataset.assembly!=='pending')return;
             if(doc.hidden||!doc.getElementById('suspended').hidden||hasError()) {cancel();return;}
             try {
-                observer.disconnect();assembly=createScreenAssembly(doc,{headerRule:!handoff});
+                observer.disconnect();assembly=createScreenAssembly(doc,{headerRule:handoff!=='atlas'});
                 clearTimeout(boot.timer);root.dataset.assembly='running';root.classList.remove('assembly-pending');
                 doc.dispatchEvent(new Event('signage:assembly-state'));
                 tell('running');
@@ -57,7 +59,7 @@ export function startOpening({doc,boot,required,critical,hasError,handoff=false}
     doc.addEventListener('visibilitychange',visibility);
     doc.addEventListener('signage:assembly-cancel',cancel);
     win.addEventListener('resize',cancel);
-    if(handoff)win.addEventListener('message',message);
+    if(hold)win.addEventListener('message',message);
     doc.fonts.ready.then(()=>{fontsReady=true;consider();}).catch(cancel);
     consider();
 }

@@ -75,7 +75,7 @@ self.addEventListener('fetch', event => {
   if (FONT_HOSTS.includes(url.hostname)) {
     event.respondWith(cacheFirst(request));
   } else if (isScreenPart(url, request)) {
-    // ?handoff=atlas などの付いた読み込みも、同じ画面として保存する
+    // ?enter=hold&handoff=atlas などの付いた読み込みも、同じ画面として保存する
     event.respondWith(networkFirst(request, url.origin + url.pathname));
   }
 });

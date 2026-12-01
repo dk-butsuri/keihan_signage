@@ -18,6 +18,7 @@ const path=require('node:path');
             extra_section:{values:['a','b']},
         };
         const now=new Date().toISOString();
+        const M=Object.fromEntries(['transit','clock','board-bus','board-train'].map(id=>{const {id:_,...m}=JSON.parse(fs.readFileSync(path.join(__dirname,'../templates/screens/'+id+'/manifest.json'),'utf8'));return [id,m];}));
         let status={now,trains:{enabled:true,last_success:now,position_created_at:now,active:30,error:null,suspended:false,forced:false,unreliable_ratio:0.1,interval_seconds:60},
             buses:{enabled:true,last_success:now,count:6,error:null,interval_seconds:60},
             delays:{enabled:true,last_success:now,affected:2,error:null,interval_seconds:600}};
@@ -36,8 +37,8 @@ const path=require('node:path');
             }
             if(pathname==='/api/schedule'&&method==='PUT'){schedule=JSON.parse(request.postData());return route.fulfill({json:schedule});}
             if(pathname==='/api/schedule')return route.fulfill({json:schedule});
-            if(pathname==='/api/mode'&&method==='POST'){modeRequest=JSON.parse(request.postData());return route.fulfill({json:{mode:modeRequest.mode,source:'manual',override_until:new Date(Date.now()+3600e3).toISOString()}});}
-            if(pathname==='/api/mode')return route.fulfill({json:{mode:'transit',source:'schedule',override_until:null}});
+            if(pathname==='/api/mode'&&method==='POST'){modeRequest=JSON.parse(request.postData());return route.fulfill({json:{mode:modeRequest.mode,screen:modeRequest.mode,screens:M,source:'manual',override_until:new Date(Date.now()+3600e3).toISOString()}});}
+            if(pathname==='/api/mode')return route.fulfill({json:{mode:'transit',screen:'transit',screens:M,source:'schedule',override_until:null}});
             if(pathname==='/api/mode/stream')return route.fulfill({contentType:'text/event-stream',body:''});
             if(pathname==='/api/season')return route.fulfill({json:{override:null,periods:[],active:null}});
             if(pathname==='/api/displays')return route.fulfill({json:{count:1,connected_since:[now]}});
@@ -62,12 +63,16 @@ const path=require('node:path');
         assert.deepEqual(modeRequest,{mode:'clock',override_minutes:60});
         assert.equal(await page.locator('#back-to-schedule').isVisible(),true);
 
-        await page.evaluate(()=>applyMode({mode:'clock',scheduled_mode:'transit',transit_disabled:true,source:'schedule',override_until:null}));
+        await page.evaluate(M=>applyMode({mode:'clock',screen:'clock',screens:M,scheduled_mode:'transit',transit_disabled:true,source:'schedule',override_until:null}),M);
         assert.match(await page.locator('#mode-source').textContent(),/列車とバスがオフのため時計を表示中（オンに戻すと交通情報/);
         assert.equal(await page.locator('#preview-frame').getAttribute('src'),'/clock/');
-        await page.evaluate(()=>applyMode({mode:'transit',scheduled_mode:'transit',transit_disabled:false,transit_view:'bus',source:'schedule',override_until:null}));
+        assert.equal(await page.locator('#preview-note').textContent(),'');
+        await page.evaluate(M=>applyMode({mode:'transit',screen:'board-bus',screens:M,scheduled_mode:'transit',transit_disabled:false,transit_view:'bus',source:'schedule',override_until:null}),M);
         assert.match(await page.locator('#mode-source').textContent(),/バスだけオンのため「バス「測量」」で表示中/);
         assert.equal(await page.locator('#preview-frame').getAttribute('src'),'/transit/board/bus/');
+        await page.evaluate(M=>applyMode({mode:'transit',screen:'transit',screens:M,scheduled_mode:'transit',transit_disabled:false,transit_view:'full',source:'schedule',override_until:null}),M);
+        assert.equal(await page.locator('#preview-frame').getAttribute('src'),'/transit/?motion=off');
+        assert.equal(await page.locator('#preview-note').textContent(),'端末と同じ画面を縮小して表示');
 
         await page.locator('#rule-time').fill('07:30');await page.locator('#add-rule').click();
         await page.waitForFunction(()=>document.getElementById('rules').children.length===2);

@@ -36,5 +36,6 @@ docker-compose.override.yml
 /docs/animation-plan.md
 /docs/animation-preview/
 /docs/redesign-plan.md
+/docs/program-plan.md
 /docs/artifact/
 /docs/mock/

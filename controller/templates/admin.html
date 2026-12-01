@@ -244,14 +244,16 @@ function applyMode(s){
   modeStatus=s;
   $('mode-name').textContent=MODE_LABEL[s.mode]||s.mode;
   const planned=s.source==='manual'?`手動で切り替え中（${hm(s.override_until)}まで。その後は予定どおり）`:'予定どおり';
-  const board=s.mode==='transit'&&(s.transit_view==='bus'||s.transit_view==='train')?s.transit_view:null;
-  const view=board?`${board==='bus'?'バス':'列車'}だけオンのため「${board==='bus'?'バス':'電車'}「測量」」で表示中（京阪が見合わせ時の画面になるときは、その画面を出します）。`:'';
+  const shown=s.screens?.[s.screen];
+  for(const item of Object.values(s.screens||{}))PAGE_LABEL[item.entry]=item.label;
+  const board=s.mode==='transit'&&shown&&!shown.selectable?shown:null;
+  const view=board?`${s.transit_view==='bus'?'バス':'列車'}だけオンのため「${board.label}」で表示中（京阪が見合わせ時の画面になるときは、その画面を出します）。`:'';
   $('mode-source').textContent=s.transit_disabled?`列車とバスがオフのため時計を表示中（オンに戻すと${MODE_LABEL[s.scheduled_mode]||s.scheduled_mode}。${planned}）`:view+planned;
   $('back-to-schedule').hidden=s.source!=='manual';
   for(const id of ['to-transit','to-clock']){const b=$(id);b.classList.toggle('primary',b.dataset.mode===(s.scheduled_mode||s.mode)&&s.source==='manual');}
-  const src=s.mode==='clock'?'/clock/':board?`/transit/board/${board}/`:'/transit/?motion=off';
-  if($('preview-frame').dataset.src!==src){$('preview-frame').dataset.src=src;$('preview-frame').src=src;}
-  $('preview-note').textContent=s.mode==='clock'||board?'':'端末と同じ画面を縮小して表示';
+  const src=shown?shown.entry+(shown.features==='reload'?'?motion=off':''):'';
+  if(src&&$('preview-frame').dataset.src!==src){$('preview-frame').dataset.src=src;$('preview-frame').src=src;}
+  $('preview-note').textContent=shown?.features==='reload'?'端末と同じ画面を縮小して表示':'';
   renderTimeline();
 }
 function fitPreview(){const w=$('preview').clientWidth;$('preview-frame').style.transform=`scale(${w/1920})`;}
@@ -356,14 +358,15 @@ function displayRow(c,i){
   const running=c.tab_started?`${md(c.tab_started)} ${hm(c.tab_started)} から表示中`+(c.page_loaded&&Math.abs(new Date(c.page_loaded)-new Date(c.tab_started))>60000?`（最後の読み直し ${md(c.page_loaded)} ${hm(c.page_loaded)}）`:''):'';
   const since=[running,`${md(c.since)} ${hm(c.since)} から接続`].filter(Boolean).join('\n');
   // 端末が実際に出している画面と版。controller が決めた画面・いまの版とずれていれば知らせる
-  const expected=modeStatus?(modeStatus.mode==='transit'&&['bus','train'].includes(modeStatus.transit_view)?`/transit/board/${modeStatus.transit_view}/`:`/${modeStatus.mode}/`):null;
+  const expected=modeStatus?.screens?.[modeStatus.screen]?.entry||null;
   const stale=modeStatus?.build&&c.build&&c.build!==modeStatus.build;
   const off=expected&&c.page&&c.page!==expected;
   const showing=c.page?`表示中 ${PAGE_LABEL[c.page]||c.page}`+(c.version?`・版 ${c.version}`:''):'';
   const warn=[off?'予定の画面と違います（切り替えの途中か、知らせが届いていません）':'',stale?'古い版のままです（読み直しが届いていません）':''].filter(Boolean).join('\n');
   return row(warn?'warn':'ok',`端末${i+1}`,`${osName(c)}・${browserName(c)}`,[warn,showing,[size,view].filter(Boolean).join('・'),since,c.user_agent].filter(Boolean).join('\n'),warn?'warn':'');
 }
-const PAGE_LABEL={'/transit/':'交通情報','/clock/':'時計','/transit/board/bus/':'バス「測量」','/transit/board/train/':'電車「測量」'};
+// applyMode が manifest の label から埋める
+const PAGE_LABEL={};
 async function refreshStatus(){
   let status=null,displays=null;
   try{const r=await fetch('/transit/api/status',{cache:'no-store'});if(r.ok)status=await r.json();}catch{}

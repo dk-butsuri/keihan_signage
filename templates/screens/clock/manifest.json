@@ -1,0 +1,14 @@
+{
+  "label": "時計",
+  "entry": "/clock/",
+  "item": false,
+  "selectable": true,
+  "enter": "hold",
+  "leave": false,
+  "special": {},
+  "outros": [
+    "atlas"
+  ],
+  "features": "refresh",
+  "transit": false
+}

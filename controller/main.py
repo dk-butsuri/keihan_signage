@@ -20,7 +20,7 @@ from fastapi.templating import Jinja2Templates
 from fastapi.middleware.cors import CORSMiddleware
 
 TRANSIT_URL = os.getenv("TRANSIT_URL", "http://transit:8000")
-CLOCK_URL = os.getenv("CLOCK_URL", "http://clock:80")
+CLOCK_URL = os.getenv("CLOCK_URL", "http://transit:8000/clock")
 # 未設定なら管理操作をすべて拒否する。既定のパスワードで動かさないため
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "")
 DATA_DIR = Path(os.getenv("DATA_DIR", "/app/data"))
@@ -74,6 +74,8 @@ _MONTH_DAY = re.compile(r"(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])")
 # 装飾の一覧（名前と既定の期間。transit の templates/seasons/*/meta.json）。_refresh_suspension が30秒ごとに取り直す。
 # 取れるまでは season.json に保存した期間だけで決める（装飾のファイルも transit が配るので、transit が無ければどのみち出ない）
 season_catalog: list[dict] = []
+# 画面パッケージの一覧（transit の templates/screens/*/manifest.json）。season_catalog と同じく _refresh_suspension が取り直す
+screen_catalog: list[dict] = []
 
 
 def load_seasons() -> dict:
@@ -101,6 +103,18 @@ def _valid_catalog(items) -> list[dict]:
             raise ValueError("each season needs id, label, from and to")
         catalog.append({key: item[key] for key in ("id", "label", "from", "to")})
     return catalog
+
+
+def _valid_screens(items) -> list[dict]:
+    if not isinstance(items, list):
+        raise ValueError("screens must be a list")
+    for item in items:
+        if not (isinstance(item, dict) and isinstance(item.get("id"), str) and isinstance(item.get("entry"), str)
+                and isinstance(item.get("label"), str) and item.get("features") in ("reload", "refresh", "ignore")
+                and item.get("enter") in ("hold", "none") and isinstance(item.get("special"), dict)
+                and isinstance(item.get("outros"), list)):
+            raise ValueError("each screen needs id, label, entry, enter, features, special and outros")
+    return items
 
 
 def _valid_seasons(data) -> dict:
@@ -181,6 +195,12 @@ async def _refresh_suspension() -> bool:
         season_catalog[:] = catalog
     except ValueError:
         pass
+    try:
+        screens = _valid_screens(status.get("screens"))
+        catalog_changed = catalog_changed or screens != screen_catalog
+        screen_catalog[:] = screens
+    except ValueError:
+        pass
     if versions.build != build or catalog_changed:
         await broadcast_status()
     return changed
@@ -198,6 +218,13 @@ def _transit_view() -> str:
     if buses and not trains:
         return "bus"
     return "full"
+
+
+def _screen_id(mode: str) -> str:
+    """いま出す画面パッケージの id。交通情報の時間帯は、列車とバスのオンオフで決まる画面（_transit_view）になる"""
+    if mode == "transit":
+        return {"bus": "board-bus", "train": "board-train"}.get(_transit_view(), "transit")
+    return mode
 
 
 def _mode_status() -> dict:
@@ -221,6 +248,8 @@ def _mode_status() -> dict:
     status["season"] = active_season(load_seasons())
     if status["transit_disabled"]:
         status["mode"] = "clock"
+    status["screen"] = _screen_id(status["mode"])
+    status["screens"] = {item["id"]: {key: value for key, value in item.items() if key != "id"} for item in screen_catalog}
     return status
 
 

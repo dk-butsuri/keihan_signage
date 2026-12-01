@@ -19,6 +19,7 @@ import bus_timetable
 import weather
 from demo import router as demo_router
 from seasons import catalog as seasons_catalog, router as seasons_router
+from screens import catalog as screens_catalog, router as screens_router
 import dotenv
 dotenv.load_dotenv()
 from os import environ
@@ -387,6 +388,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 # /demo/assets/... が demo の /demo/{id}/... より先に当たるよう、先に登録する
 app.include_router(seasons_router)
+app.include_router(screens_router)
 app.include_router(demo_router)
 app.add_middleware(
     CORSMiddleware,
@@ -824,6 +826,7 @@ async def get_status():
         "started_at": _started_at.isoformat(),
         "code_hash": CODE_HASH,
         "seasons": seasons_catalog(),
+        "screens": screens_catalog(),
         "trains": {
             "enabled": features.get("trains", True),
             "last_success": iso(_last_pos_success),

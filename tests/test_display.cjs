@@ -278,9 +278,9 @@ const c=await browser.newPage({viewport:{width:1920,height:1080}});c.on('pageerr
 await c.route('http://controller.test/**',async route=>{
  const path=new URL(route.request().url()).pathname;
  if(path==='/')return route.fulfill({contentType:'text/html',body:fs.readFileSync(root+'/controller/templates/display.html','utf8')});
- if(path==='/transit'){if(code==='network')return route.abort('failed');if(code==='timeout')return;return route.fulfill({status:healthy?200:code,contentType:'application/json',body:JSON.stringify({detail})});}
+ if(path==='/transit/'&&route.request().resourceType()==='fetch'){if(code==='network')return route.abort('failed');if(code==='timeout')return;return route.fulfill({status:healthy?200:code,contentType:'application/json',body:JSON.stringify({detail})});}
  if(path==='/transit/'){loads++;return route.fulfill({contentType:'text/html',body:'<body style="margin:0;background:#ff00ff">Display</body>'});}
- if(path==='/api/mode')return route.fulfill({contentType:'application/json',body:'{"mode":"transit"}'});
+ if(path==='/api/mode')return route.fulfill({contentType:'application/json',body:JSON.stringify({mode:'transit',screen:'transit',screens:{transit:{label:'交通情報',entry:'/transit/',item:false,selectable:true,enter:'hold',leave:false,special:{},outros:[],features:'reload',transit:true}}})});
  if(path==='/api/mode/stream')return route.fulfill({contentType:'text/event-stream',body:': keepalive\n\n'});
  return route.fulfill({body:''});
 });
