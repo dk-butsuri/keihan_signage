@@ -507,8 +507,8 @@
     const dest = node('span', 'board-dest'), name = node('b', '', destination); name.append(node('small', '', '行'));
     const delayed = bus.delay_minutes > 0;
     dest.append(name, note([
-      bus.scheduled_time && `定刻 ${bus.scheduled_time}`,
-      bus.delay_text ? (delayed ? late(bus.delay_text) : bus.delay_text) : bus.scheduled_time && '遅れ情報なし',
+      bus.delay_minutes !== 0 && bus.scheduled_time && `定刻 ${bus.scheduled_time}`,
+      bus.delay_minutes !== 0 && (bus.delay_text ? (delayed ? late(bus.delay_text) : bus.delay_text) : bus.scheduled_time && '遅れ情報なし'),
       bus.terminal_arrival_time && `終点 ${bus.terminal_arrival_time}着${bus.terminal_arrival_is_estimated ? '（推定）' : ''}`
     ]));
     const match = /^(?:あと|約)?(?:(\d+)時間)?(?:(\d+)分)?後?(?:に到着)?$/.exec(bus.status || '');

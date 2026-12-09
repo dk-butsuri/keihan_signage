@@ -545,7 +545,7 @@ function renderBuses() {
                 .replace(/^京阪香里園(?:行)?$/, '香里園').replace(/^寝屋川市駅行$/, '寝屋川市駅');
             field(row,'destination').textContent=destination;
             const timing=field(row,'timing');
-            timing.hidden=!(bus.scheduled_time||bus.delay_text);
+            timing.hidden=bus.delay_minutes===0||!(bus.scheduled_time||bus.delay_text);
             row.classList.toggle('has-timing-details',!timing.hidden);
             row.classList.toggle('is-delayed',bus.delay_minutes>0);
             field(row,'scheduled-time').textContent=bus.scheduled_time?`定刻 ${bus.scheduled_time}`:'';
