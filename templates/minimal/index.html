@@ -205,7 +205,7 @@ span.operation-compact-lines { color:var(--dim, #7C7C82); }
 #normal-bus-list { grid-template-rows:repeat(6,minmax(100px,1fr)); }
 #suspended-bus-list { display:grid !important; flex:1; min-height:0; gap:8px; padding-top:8px; align-content:start; }
 #suspended-bus-list > .bus-card { height:100%; }
-#normal-up-list, #normal-down-list { align-content:start; --departure-row-height:max(var(--departure-row-min),calc((100% - 40px) / 6)); }
+#normal-up-list, #normal-down-list { position:relative; align-content:start; --departure-row-height:max(var(--departure-row-min),calc((100% - 40px) / 6)); }
 #normal-up-list > div:not(.empty), #normal-down-list > div:not(.empty), #normal-bus-list > div:not(.empty) { height:100% !important; margin-top:0 !important; }
 #normal-up-list > .empty, #normal-down-list > .empty, #normal-bus-list > .empty { grid-row:1 / -1; align-self:start; }
 #suspended-up, #suspended-down { flex:510 1 0 !important; }
@@ -468,14 +468,60 @@ function trainEstimatedTime(train) {
     const minutes=(Number(match[1])*60+Number(match[2])+Math.max(0,train.delay))%1440;
     return String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
 }
+// 一覧は毎回作り直すので、作り直す前の位置を列車ごとに覚えておき、差の分だけずらして置いてから戻す
+const departureSlide={duration:800,easing:'cubic-bezier(.22,.8,.24,1)'};
+const departureMotion=new Map();
+function departureKey(train) { return train.train_number ? 'n'+train.train_number : [train.kind,train.time,train.destination].join('|'); }
+function departureSnapshot(list) {
+    const rows=new Map();
+    for(const row of list.children)if(row.dataset.key&&!row.dataset.leaving)rows.set(row.dataset.key,{row,rect:row.getBoundingClientRect()});
+    const previous=departureMotion.get(list);
+    if(previous){for(const animation of previous)animation.cancel();departureMotion.delete(list);}
+    return rows;
+}
+function departureAnimate(list, before) {
+    if(!before.size||document.hidden||new URLSearchParams(location.search).get('motion')==='off')return;
+    // 同じ列車が2行ある（表示の見本の一覧が同じ列車を6本並べて描く）と前後の行を対応づけられない
+    const keys=[...list.children].map(row=>row.dataset.key);
+    if(new Set(keys).size!==keys.length)return;
+    const {duration,easing}=departureSlide, animations=[], listRect=list.getBoundingClientRect(), kept=new Set();
+    // デモや端末の枠では画面ごと縮めて表示しているので、測った位置を画面の中の寸法に戻す
+    const scale=listRect.width/list.offsetWidth||1;
+    for(const row of list.children) {
+        const old=before.get(row.dataset.key);
+        if(!old) {
+            animations.push(row.animate([{opacity:0,transform:'translateY(24px)'},{opacity:1,transform:'none'}],{duration,easing,delay:duration*0.35,fill:'backwards'}));
+            continue;
+        }
+        kept.add(row.dataset.key);
+        const rect=row.getBoundingClientRect(), dy=(old.rect.top-rect.top)/scale, grow=(rect.height-old.rect.height)/scale;
+        if(Math.abs(dy)<0.5&&Math.abs(grow)<0.5)continue;
+        // 行の高さは !important で決まっていて動かせないので、大きくなる行は見える範囲を前の高さから広げる
+        const clip=grow>0.5?[{clipPath:`inset(0 0 ${grow}px 0 round 4px)`},{clipPath:'inset(0 round 4px)'}]:[{},{}];
+        animations.push(row.animate([{transform:`translateY(${dy}px)`,...clip[0]},{transform:'none',...clip[1]}],{duration,easing}));
+    }
+    for(const [key,{row,rect}] of before) {
+        if(kept.has(key))continue;
+        row.dataset.leaving='1';
+        for(const [name,value] of Object.entries({position:'absolute',left:(rect.left-listRect.left)/scale-list.clientLeft+'px',top:(rect.top-listRect.top)/scale-list.clientTop+'px',width:rect.width/scale+'px',height:rect.height/scale+'px',margin:'0',pointerEvents:'none'}))
+            row.style.setProperty(name.replace(/[A-Z]/g,c=>'-'+c.toLowerCase()),value,'important');
+        list.prepend(row);
+        // 一覧の上端を枠の縁に見立て、見出しに重ならないよう縁を越えた部分から切り落としながら上へ流し出す
+        const out=(rect.bottom-listRect.top)/scale;
+        const animation=row.animate([{opacity:1,transform:'none',clipPath:'inset(0 round 4px)'},{opacity:0.3,transform:`translateY(${-out}px)`,clipPath:`inset(${out}px 0 0 0 round 4px)`}],{duration,easing,fill:'forwards'});
+        animation.onfinish=animation.oncancel=()=>row.remove();
+        animations.push(animation);
+    }
+    if(animations.length)departureMotion.set(list,animations);
+}
 function renderTrains(direction, trains, error) {
-    const list = $('normal-' + direction + '-list'); list.replaceChildren();
+    const list = $('normal-' + direction + '-list'), before=departureSnapshot(list); list.replaceChildren();
     const visible=(trains || []).filter(train=>!train.is_this_station && (train.estimate_unreliable || !Number.isFinite(train.minutes_remaining) || train.minutes_remaining>=(config.trains?.min_minutes_until ?? 15))).slice(0,6);
     if (!visible.length) { list.style.removeProperty('grid-template-rows'); empty(list, error || '表示可能な情報がありません'); return; }
     const compact=visible.map((train,index)=>index>=4);
     list.style.gridTemplateRows=compact.map(value=>value?'72px':'var(--departure-row-height)').join(' ');
     for (const [index,train] of visible.entries()) {
-        const row = clone('normal-row'); kindStyle(row, train.kind);
+        const row = clone('normal-row'); kindStyle(row, train.kind); row.dataset.key=departureKey(train);
         row.classList.toggle('departure-compact',compact[index]);
         const scheduled=/^\d{1,2}:\d{2}$/.test(train.time || '');
         const delayed=train.delay>=1 || train.status==='遅れ2時間以上';
@@ -530,6 +576,7 @@ function renderTrains(direction, trains, error) {
         }
         list.append(row);
     }
+    departureAnimate(list,before);
 }
 function renderBuses() {
     interruptOpeningAssembly();
