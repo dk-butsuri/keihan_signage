@@ -202,8 +202,8 @@ span.operation-compact-lines { color:var(--dim, #7C7C82); }
 #normal-buses, #normal-delays { width:auto !important; flex:316 1 0; min-width:0; }
 #normal-buses > div:first-child, #normal-delays > div:first-child { flex-shrink:0; }
 #normal-up-list, #normal-down-list, #normal-bus-list { display:grid !important; flex:1; min-height:0; grid-template-rows:repeat(6,minmax(var(--departure-row-min),1fr)); gap:8px; padding-top:8px; }
-#normal-bus-list { grid-template-rows:repeat(6,minmax(100px,1fr)); }
-#suspended-bus-list { display:grid !important; flex:1; min-height:0; gap:8px; padding-top:8px; align-content:start; }
+#normal-bus-list { position:relative; grid-template-rows:repeat(6,minmax(100px,1fr)); }
+#suspended-bus-list { position:relative; display:grid !important; flex:1; min-height:0; gap:8px; padding-top:8px; align-content:start; }
 #suspended-bus-list > .bus-card { height:100%; }
 #normal-up-list, #normal-down-list { position:relative; align-content:start; --departure-row-height:max(var(--departure-row-min),calc((100% - 40px) / 6)); }
 #normal-up-list > div:not(.empty), #normal-down-list > div:not(.empty), #normal-bus-list > div:not(.empty) { height:100% !important; margin-top:0 !important; }
@@ -472,6 +472,8 @@ function trainEstimatedTime(train) {
 const departureSlide={duration:800,easing:'cubic-bezier(.22,.8,.24,1)'};
 const departureMotion=new Map();
 function departureKey(train) { return train.train_number ? 'n'+train.train_number : [train.kind,train.time,train.destination].join('|'); }
+// 到着予定の時刻は遅れで動くので、目印には使わない
+function busKey(bus) { return [bus.route_id,bus.destination,bus.scheduled_time||bus.arrival_time].join('|'); }
 function departureSnapshot(list) {
     const rows=new Map();
     for(const row of list.children)if(row.dataset.key&&!row.dataset.leaving)rows.set(row.dataset.key,{row,rect:row.getBoundingClientRect()});
@@ -582,12 +584,12 @@ function renderBuses() {
     interruptOpeningAssembly();
     if (!busData) return;
     for (const mode of ['normal','suspended']) {
-        const list = $(mode+'-bus-list'); list.replaceChildren();
+        const list = $(mode+'-bus-list'), before=departureSnapshot(list); list.replaceChildren();
         if (!busData.buses?.length) { list.style.removeProperty('grid-template-rows'); empty(list, busData.error || 'バス情報なし'); continue; }
         const count=mode==='normal'?6:Math.min(4,list.clientHeight?Math.max(1,Math.floor(list.clientHeight/108)):4);
         if(mode==='suspended')list.style.gridTemplateRows=`repeat(${Math.min(count,busData.buses.length)},minmax(100px,116px))`;
         for (const bus of busData.buses.slice(0,count)) {
-            const row = clone('bus-row');
+            const row = clone('bus-row'); row.dataset.key=busKey(bus);
             const destination = bus.destination
                 .replace(/^京阪香里園(?:行)?$/, '香里園').replace(/^寝屋川市駅行$/, '寝屋川市駅');
             field(row,'destination').textContent=destination;
@@ -610,6 +612,7 @@ function renderBuses() {
             row.setAttribute('aria-label',`${depart||'時刻不明'}発 ${status.textContent}、${destination}行き ${field(row,'terminal-time').textContent}${timing.hidden?'':'、'+timing.textContent}`);
             list.append(row);
         }
+        departureAnimate(list,before);
     }
 }
 const operationPagers = [];
